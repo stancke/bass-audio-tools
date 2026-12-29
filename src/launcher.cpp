@@ -40,10 +40,10 @@ static void iconTuner(M5Canvas &c, int x, int y) {
 
 static void iconStrumTuner(M5Canvas &c, int x, int y) {
   // six strings, each with its own tuning marker
-  const int offset[] = {-8, 3, 0, 12, -3, 0};
+  const int offset[] = {-8, 3, 0, 12};
   c.drawFastHLine(x - 30, y, 61, GREEN);
-  for (int i = 0; i < 6; i++) {
-    int sx = x - 25 + i * 10;
+  for (int i = 0; i < 4; i++) {
+    int sx = x - 24 + i * 16;
     c.drawFastVLine(sx, y - 26, 53, DARKGREY);
     c.fillRect(sx - 3, y + offset[i] - 2, 7, 5, offset[i] == 0 ? GREEN : ORANGE);
   }
@@ -94,31 +94,18 @@ static void iconIntonation(M5Canvas &c, int x, int y) {
 }
 
 static void iconChords(M5Canvas &c, int x, int y) {
-  // a small chord diagram (Am) with the chord name
-  for (int s = 0; s < 6; s++) c.drawFastHLine(x - 30, y - 20 + s * 8, 60, LIGHTGREY);
-  for (int f = 0; f < 4; f++) c.drawFastVLine(x - 30 + f * 20, y - 20, 41, LIGHTGREY);
-  c.fillRect(x - 32, y - 20, 3, 41, WHITE);
-  c.fillCircle(x - 20, y - 12, 4, GREEN);      // B string, fret 1
-  c.fillCircle(x, y - 4, 4, GREEN);            // G string, fret 2
-  c.fillCircle(x, y + 4, 4, GREEN);            // D string, fret 2
-  c.setTextSize(2);
-  c.setTextColor(ORANGE);
-  c.setCursor(x - 11, y + 24);
-  c.print("Am");
+  for (int st=0; st<4; ++st) c.drawFastHLine(x-30,y-18+st*12,61,LIGHTGREY);
+  for (int f=0; f<5; ++f) c.drawFastVLine(x-30+f*15,y-18,37,LIGHTGREY);
+  c.fillCircle(x-23,y+18,4,ORANGE);
+  c.fillCircle(x+7,y+6,4,GREEN);
+  c.fillCircle(x-8,y-6,4,GREEN);
 }
-
 static void iconScales(M5Canvas &c, int x, int y) {
-  // the A minor pentatonic "box" at frets 5-8, roots (A) orange
-  for (int s = 0; s < 6; s++) c.drawFastHLine(x - 30, y - 20 + s * 8, 61, LIGHTGREY);
-  for (int f = 0; f < 5; f++) c.drawFastVLine(x - 30 + f * 15, y - 20, 41, LIGHTGREY);
-  const int fret[6][2] = {{0, 3}, {0, 3}, {0, 2}, {0, 2}, {0, 2}, {0, 3}};   // high E ... low E
-  for (int s = 0; s < 6; s++)
-    for (int k = 0; k < 2; k++) {
-      bool root = (s == 0 && k == 0) || (s == 3 && k == 1) || (s == 5 && k == 0);
-      c.fillCircle(x - 23 + fret[s][k] * 15, y - 20 + s * 8, 3, root ? ORANGE : GREEN);
-    }
+  for (int st=0; st<4; ++st) c.drawFastHLine(x-30,y-18+st*12,61,LIGHTGREY);
+  for (int f=0; f<5; ++f) c.drawFastVLine(x-30+f*15,y-18,37,LIGHTGREY);
+  for (int st=0; st<4; ++st)
+    for(int k=0;k<2;++k) c.fillCircle(x-23+(k ? 2 : 0)*15,y-18+st*12,3,st==3&&!k?ORANGE:GREEN);
 }
-
 static void iconRecorder(M5Canvas &c, int x, int y) {
   // record button
   c.drawRoundRect(x - 28, y - 26, 57, 53, 8, WHITE);
@@ -150,21 +137,21 @@ struct Entry {
 
 // Adding an app: write it in src/apps/, declare it in apps.h, add a line here.
 static Entry entries[] = {
-    {"Guitar tuner", "needle tuner, cents", iconTuner, tunerApp()},
-    {"Strum tuner", "all strings at once", iconStrumTuner, strumTunerApp()},
-    {"Metronome", "click, accents, tap", iconMetronome, metronomeApp()},
-    {"BPM", "tempo: listen or tap", iconBpm, bpmApp()},
-    {"Chords", "chord shapes on the neck", iconChords, chordsApp()},
-    {"Scales", "scales on the fretboard", iconScales, scalesApp()},
+    {"Afinador", "Afinacao em cents", iconTuner, tunerApp()},
+    {"Afinador 4 cordas", "4 cordas simultaneas", iconStrumTuner, strumTunerApp()},
+    {"Metronomo", "Click, acentos, tap", iconMetronome, metronomeApp()},
+    {"BPM", "Detecta BPM ou tap", iconBpm, bpmApp()},
+    {"Arpejos", "Notas do acorde no braco", iconChords, chordsApp()},
+    {"Escalas", "Escalas de baixo no braco", iconScales, scalesApp()},
 #ifdef BOARD_STICKS3
-    {"Recorder", "ideas, in the flash memory", iconRecorder, recorderApp()},
+    {"Gravador", "Ideias na memoria flash", iconRecorder, recorderApp()},
 #else
-    {"Recorder", "WAV on the SD card", iconRecorder, recorderApp()},
+    {"Gravador", "WAV no cartao SD", iconRecorder, recorderApp()},
 #endif
-    {"Intonation", "guitar setup, fret 12", iconIntonation, intonationApp()},
-    {"Spectrum", "music analyser bars", iconSpectrum, spectrumApp()},
-    {"Decibel meter", "sound level in dB", iconDecibel, decibelMeterApp()},
-    {"Mic test", "diagnostics", iconMicTest, micTestApp(), false},   // the Stick has the Recorder instead
+    {"Oitavas", "Regulagem da 12a casa", iconIntonation, intonationApp()},
+    {"Espectro", "Analisador de frequencias", iconSpectrum, spectrumApp()},
+    {"Decibelimetro", "Nivel sonoro em dB", iconDecibel, decibelMeterApp()},
+    {"Teste de mic", "Diagnostico", iconMicTest, micTestApp(), false},   // the Stick has the Recorder instead
 };
 static const int ALL = sizeof(entries) / sizeof(entries[0]);
 
@@ -180,9 +167,9 @@ void begin() {
   for (int i = 0; i < ALL; i++)
     if (board::hasKeyboard() || entries[i].onStickS3) shown[COUNT++] = i;
   // before 1.0.0-beta.1 the position was saved ("last_app"), in this order
-  static const char *const OLD_ORDER[] = {"Decibel meter", "Guitar tuner", "Strum tuner", "Spectrum",
-                                          "BPM", "Metronome", "Intonation", "Chords", "Scales",
-                                          "Recorder", "Mic test"};
+  static const char *const OLD_ORDER[] = {"Decibelimetro", "Afinador", "Afinador 4 cordas", "Espectro",
+                                          "BPM", "Metronomo", "Oitavas", "Arpejos", "Escalas",
+                                          "Gravador", "Teste de mic"};
   if (settings::has("last_app")) {
     int old = settings::getInt("last_app", 0);
     if (old >= 0 && old < (int)(sizeof(OLD_ORDER) / sizeof(OLD_ORDER[0])))
@@ -201,7 +188,7 @@ void draw() {
 
   char position[8];
   snprintf(position, sizeof(position), "%d/%d", selected + 1, COUNT);
-  ui::header("Guitar Audio Tools", position);
+  ui::header("Bass Audio Tools", position);
   ui::battery(ui::WIDTH - 3 - c.textWidth(position) - 8);
 
   e.icon(c, ui::WIDTH / 2, 50);
@@ -217,7 +204,7 @@ void draw() {
 
   c.setTextSize(1);
   c.setTextColor(e.app ? WHITE : ORANGE);
-  const char *line = e.app ? e.description : "coming soon";
+  const char *line = e.app ? e.description : "Em breve";
   c.setCursor((ui::WIDTH - c.textWidth(line)) / 2, 108);
   c.print(line);
 
@@ -228,13 +215,13 @@ void draw() {
 }
 
 static const ui::HelpItem HELP[] = {
-    {", /", "previous / next app"},
-    {"Enter", "open the app"},
-    {"Esc", "back here from an app"},
-    {"h", "help (in every app)"},
-    {nullptr, "the last opened app is shown"},
-    {nullptr, "after power-on"},
-    {nullptr, "version " FIRMWARE_VERSION},
+    {", /", "App anterior / seguinte"},
+    {"Enter", "Abrir app"},
+    {"Esc", "Voltar ao menu"},
+    {"h", "Ajuda em todos os apps"},
+    {nullptr, "Ultimo app selecionado"},
+    {nullptr, "ao ligar"},
+    {nullptr, "versao " FIRMWARE_VERSION},
 };
 
 int help(const ui::HelpItem *&items) {

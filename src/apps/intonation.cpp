@@ -1,4 +1,4 @@
-// Intonation: checks the intonation of each guitar string (electric guitars:
+// Intonation: checks the intonation of each bass string (electric guitars:
 // the saddle of the string can be moved).
 //
 // 1. Play the open string, or its harmonic at the 12th fret. The app finds
@@ -26,20 +26,20 @@
 namespace {
 
 const int RATE = 16000;
-const size_t HOP = 512;                  // a pitch reading every 32 ms
+const size_t HOP = 1024;                  // a pitch reading every 32 ms
 const float OK_CENTS = 2, CLOSE_CENTS = 5;
-const char *STRING_NAMES[] = {"E", "A", "D", "G", "B", "e"};
+const char *STRING_NAMES[] = {"E", "A", "D", "G"};
 
 enum class Step { Reference, Fretted };
 
 class IntonationApp : public App {
  public:
-  const char *name() const override { return "Intonation"; }
+  const char *name() const override { return "Oitavas"; }
   uint32_t sampleRate() const override { return RATE; }
   int micGain() const override { return settings::getInt("g_int", 24); }
 
   void enter() override {
-    yin_.reset(new dsp::YinDetector(RATE, 60, 1100, 1024));
+    yin_.reset(new dsp::YinDetector(RATE, 30, 1100, 1536));
     window_ = yin_->samplesNeeded();
     history_.assign(window_, 0);
     ordered_.assign(window_, 0);
@@ -72,9 +72,9 @@ class IntonationApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"Clear all strings", {'r'}},
-        {"Mic gain +", {';'}},
-        {"Mic gain -", {'.'}},
+        {"Limpar cordas", {'r'}},
+        {"Ganho mic +", {';'}},
+        {"Ganho mic -", {'.'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -82,13 +82,13 @@ class IntonationApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {nullptr, "1. open string (or its 12th"},
-        {nullptr, "   fret harmonic), let it ring"},
-        {nullptr, "2. the same string at fret 12"},
-        {nullptr, "sharp: saddle back (from neck)"},
-        {nullptr, "flat: saddle forward (to neck)"},
-        {"Enter", "again   r: clear all"},
-        {"; .", "microphone gain + / -"},
+        {nullptr, "1. Corda solta ou harmonico"},
+        {nullptr, "   da 12a casa; deixe soar"},
+        {nullptr, "2. Mesma corda na 12a casa"},
+        {nullptr, "Agudo: carrinho para tras"},
+        {nullptr, "Grave: carrinho para frente"},
+        {"Enter", "Medir   r: limpar"},
+        {"; .", "Ganho mic + / -"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -109,20 +109,20 @@ class IntonationApp : public App {
   }
 
   void draw(M5Canvas &c) override {
-    ui::header("Intonation", step_ == Step::Fretted ? STRING_NAMES[reference_.string] : "");
+    ui::header("Oitavas", step_ == Step::Fretted ? STRING_NAMES[reference_.string] : "");
     float now = millis() / 1000.0f;
 
     // what to play now
     c.setTextSize(2);
     c.setTextColor(YELLOW);
     c.setCursor(4, 16);
-    if (step_ == Step::Reference) c.print("OPEN string");
-    else c.printf("%s at FRET 12", STRING_NAMES[reference_.string]);
+    if (step_ == Step::Reference) c.print("Corda SOLTA");
+    else c.printf("%s na CASA 12", STRING_NAMES[reference_.string]);
     c.setTextSize(1);
     c.setTextColor(WHITE);
     c.setCursor(4, 34);
     if (meter_.state() == dsp::NoteMeter::State::Measuring) {
-      c.print("measuring - let it ring");
+      c.print("Medindo; deixe soar");
       int w = (int)(150 * meter_.progress(now));
       c.fillRect(150, 34, w / 2, 7, GREEN);
       c.drawRect(150, 34, 75, 7, WHITE);
@@ -130,7 +130,7 @@ class IntonationApp : public App {
       c.setTextColor(ORANGE);
       c.print(message_);
     } else {
-      c.print(step_ == Step::Reference ? "(or its harmonic at fret 12)" : "press the string at fret 12");
+      c.print(step_ == Step::Reference ? "(ou harmonico da 12a casa)" : "Pressione na 12a casa");
     }
 
     // the last result
@@ -144,15 +144,15 @@ class IntonationApp : public App {
       c.setTextSize(1);
       c.setCursor(4, 78);
       c.setTextColor(WHITE);
-      if (fabsf(cents) <= OK_CENTS) c.print("OK - intonation is fine");
-      else if (cents > 0) c.print("sharp: move the saddle BACK (from neck)");
-      else c.print("flat: move the saddle FORWARD (to neck)");
+      if (fabsf(cents) <= OK_CENTS) c.print("OK - oitavas reguladas");
+      else if (cents > 0) c.print("Agudo: carrinho para TRAS");
+      else c.print("Grave: carrinho para FRENTE");
     }
 
     // all strings: name above, result below, big letters
     c.setTextSize(2);
-    for (int s = 0; s < dsp::GUITAR_STRINGS; s++) {
-      int centre = s * 40 + 20;
+    for (int s = 0; s < dsp::BASS_STRINGS; s++) {
+      int centre = s * 60 + 30;
       c.setTextColor(YELLOW);
       c.setCursor(centre - c.textWidth(STRING_NAMES[s]) / 2, 90);
       c.print(STRING_NAMES[s]);
@@ -190,7 +190,7 @@ class IntonationApp : public App {
 
     dsp::NoteMeter::State state = meter_.push(now, hz, db);
     if (state == dsp::NoteMeter::State::Failed) {
-      message_ = "too short or unclear - pluck again";
+      message_ = "Toque novamente";
       meter_.reset();
       return;
     }
@@ -202,7 +202,7 @@ class IntonationApp : public App {
       dsp::IntonationReference ref = dsp::classifyReference(measured, a4_);
       Serial.printf("reference %.2f Hz -> string %d%s\n", measured, ref.string, ref.harmonic ? " (harmonic)" : "");
       if (ref.string < 0) {
-        message_ = "not an open string - tune first";
+        message_ = "Afine a corda primeiro";
         return;
       }
       reference_ = ref;
@@ -212,7 +212,7 @@ class IntonationApp : public App {
       float fromOctave = dsp::intonationCents(measured, reference_.octaveHz);
       Serial.printf("fret 12 %.2f Hz, octave %.2f Hz -> %+.1f c\n", measured, reference_.octaveHz, fromOctave);
       if (fabsf(fromOctave) > 100) {
-        message_ = "not the 12th fret of this string";
+        message_ = "Toque a mesma corda na casa 12";
         return;
       }
       results_[reference_.string] = fromOctave;
@@ -228,7 +228,7 @@ class IntonationApp : public App {
   dsp::NoteMeter meter_;
   Step step_ = Step::Reference;
   dsp::IntonationReference reference_;
-  float results_[dsp::GUITAR_STRINGS];
+  float results_[dsp::BASS_STRINGS];
   int lastString_ = -1;
   const char *message_ = "";
   float a4_ = 440;

@@ -62,7 +62,7 @@ const size_t NORMALIZE_BLOCK = 4096;     // samples per step (4 steps per loop p
 
 class RecorderApp : public App {
  public:
-  const char *name() const override { return "Recorder"; }
+  const char *name() const override { return "Gravador"; }
   uint32_t sampleRate() const override { return RATE; }
   int micGain() const override { return settings::getInt(GAIN_KEY, DEFAULT_GAIN); }
 
@@ -72,7 +72,7 @@ class RecorderApp : public App {
     selected_ = list_.empty() ? -1 : (int)list_.size() - 1;
     mode_ = Mode::Idle;
     naming_ = false;
-    message_ = haveCard_ ? "" : board::hasSdCard() ? "no SD card" : "no memory for recordings";
+    message_ = haveCard_ ? "" : board::hasSdCard() ? "Sem cartao SD" : "Sem memoria para gravar";
     decimator_.reset(DECIMATE > 1 ? new dsp::Decimator(DECIMATE) : nullptr);
     volume_ = settings::getInt(VOLUME_KEY, DEFAULT_VOLUME);
   }
@@ -106,7 +106,7 @@ class RecorderApp : public App {
   void tick() override {
     if (mode_ == Mode::Recording && full_) {             // no space left
       stopRecording();
-      message_ = "memory full - recording stopped";
+      message_ = "Memoria cheia - parou";
     }
     if (mode_ == Mode::Playing) feedSpeaker();
     if (mode_ == Mode::Normalizing) normalizeStep();
@@ -115,10 +115,10 @@ class RecorderApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"Previous recording", {0, false, false, PREVIOUS}},
-        {"Delete (choose twice)", {0, false, true}},
-        {"Gain / volume +", {';'}},
-        {"Gain / volume -", {'.'}},
+        {"Gravacao anterior", {0, false, false, PREVIOUS}},
+        {"Excluir (duas vezes)", {0, false, true}},
+        {"Ganho / volume +", {';'}},
+        {"Ganho / volume -", {'.'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -127,20 +127,20 @@ class RecorderApp : public App {
   int help(const ui::HelpItem *&items) const override {
 #ifdef BOARD_STICKS3
     static const ui::HelpItem HELP[] = {
-        {nullptr, "A: record / stop"},
-        {nullptr, "B: play / stop, hold B: next"},
-        {nullptr, "8 kHz WAV in the flash memory"},
-        {nullptr, "~5.5 minutes in total"},
+        {nullptr, "A: gravar / parar"},
+        {nullptr, "B: tocar / parar; seg. prox."},
+        {nullptr, "WAV 8 kHz na flash"},
+        {nullptr, "~5.5 minutos no total"},
     };
 #else
     static const ui::HelpItem HELP[] = {
-        {"Enter", "record / stop"},
-        {"space", "play / stop the selected"},
-        {", /", "previous / next recording"},
-        {"Del", "delete (press twice)"},
-        {"; .", "mic gain (volume: playing)"},
-        {nullptr, "files: /recordings on the SD"},
-        {nullptr, "16 kHz mono WAV, ~115 MB/h"},
+        {"Enter", "Gravar / parar"},
+        {"space", "Tocar / parar"},
+        {", /", "Gravacao ant. / prox."},
+        {"Del", "Excluir (2x)"},
+        {"; .", "Ganho (volume ao tocar)"},
+        {nullptr, "Arquivos: /recordings no SD"},
+        {nullptr, "WAV mono 16 kHz, ~115 MB/h"},
     };
 #endif
     items = HELP;
@@ -155,7 +155,7 @@ class RecorderApp : public App {
       nameKey(original);
       return;
     }
-    // StickS3: B = play / stop, hold B = next, menu "previous" = ","
+    // StickS3: B = play / stop, hold B = next, menu "anterior" = ","
     Key key = original;
     if (!board::hasKeyboard()) {
       if (key.ch == '/') key.ch = ' ';
@@ -186,7 +186,7 @@ class RecorderApp : public App {
         refresh();
         selected_ = std::min(selected_, (int)list_.size() - 1);
         deleteAskedMs_ = 0;
-        message_ = "deleted";
+        message_ = "excluido";
       } else {
         deleteAskedMs_ = millis() | 1;                // 0 means "not asked"
       }
@@ -213,14 +213,14 @@ class RecorderApp : public App {
     }
     char right[24];
     if (!haveCard_) {
-      snprintf(right, sizeof(right), board::hasSdCard() ? "no SD" : "no memory");
+      snprintf(right, sizeof(right), board::hasSdCard() ? "sem SD" : "sem memoria");
     } else if (board::hasSdCard()) {
-      snprintf(right, sizeof(right), "%u MB free", (unsigned)freeMb_);
+      snprintf(right, sizeof(right), "%u MB livres", (unsigned)freeMb_);
     } else {                                            // StickS3: minutes left
       uint32_t seconds = (uint32_t)(freeBytes_ / (FILE_RATE * 2));
-      snprintf(right, sizeof(right), "%u:%02u left", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
+      snprintf(right, sizeof(right), "%u:%02u restante", (unsigned)(seconds / 60), (unsigned)(seconds % 60));
     }
-    ui::header("Recorder", right);
+    ui::header("Gravador", right);
 
     // state and time
     c.setTextSize(3);
@@ -235,11 +235,11 @@ class RecorderApp : public App {
       printTime(c, played_ / playRate_);
     } else if (mode_ == Mode::Normalizing) {
       c.setTextColor(YELLOW);
-      c.printf("LOUDER %d%%", (int)(100.0f * (normPos_ - dsp::WAV_HEADER_BYTES) /
+      c.printf("VOLUME %d%%", (int)(100.0f * (normPos_ - dsp::WAV_HEADER_BYTES) /
                                      std::max<uint32_t>(1, normEnd_ - dsp::WAV_HEADER_BYTES)));
     } else {
       c.setTextColor(WHITE);
-      c.print(haveCard_ ? "READY" : board::hasSdCard() ? "NO SD CARD" : "NO MEMORY");
+      c.print(haveCard_ ? "PRONTO" : board::hasSdCard() ? "SEM CARTAO SD" : "SEM MEMORIA");
     }
 
     // input level (not while playing: the microphone is off)
@@ -273,10 +273,10 @@ class RecorderApp : public App {
       c.setTextSize(1);
       c.setTextColor(WHITE);
       c.setCursor(4, 86);
-      c.printf("%d of %d recordings", selected_ + 1, (int)list_.size());
+      c.printf("%d de %d gravacoes", selected_ + 1, (int)list_.size());
     } else if (haveCard_) {
       c.setTextColor(WHITE);
-      c.print("no recordings yet");
+      c.print("Sem gravacoes");
     }
 
     // messages
@@ -284,18 +284,18 @@ class RecorderApp : public App {
     c.setCursor(4, 100);
     if (deleteAsked()) {
       c.setTextColor(ORANGE);
-      c.print(board::hasKeyboard() ? "delete? press Del again" : "delete? choose Delete again");
+      c.print(board::hasKeyboard() ? "Excluir? Del de novo" : "Excluir? Escolha novamente");
     } else if (message_[0]) {
       c.setTextColor(ORANGE);
       c.print(message_);
     } else if (mode_ == Mode::Idle && haveCard_) {
       c.setTextColor(WHITE);
-      c.print("Enter: record   space: play");
+      c.print("Enter: gravar  espaco: tocar");
     }
     if (audio_in::droppedSamples() > droppedAtStart_ && mode_ == Mode::Recording) {
       c.setTextColor(RED);
       c.setCursor(4, 112);
-      c.print(board::hasSdCard() ? "SD card too slow: gaps!" : "memory too slow: gaps!");
+      c.print(board::hasSdCard() ? "SD lento: falhas no audio!" : "Memoria lenta: falhas!");
     }
     ui::footerHelp();
   }
@@ -319,7 +319,7 @@ class RecorderApp : public App {
     path_ = storage::newRecordingPath();
     file_ = storage::fs().open(path_, FILE_WRITE);
     if (!file_) {
-      message_ = "cannot create the file";
+      message_ = "Erro ao criar arquivo";
       return;
     }
     uint8_t header[dsp::WAV_HEADER_BYTES];
@@ -434,11 +434,11 @@ class RecorderApp : public App {
     }
     String target = storage::recordingPath(name_);
     if (storage::exists(target)) {
-      message_ = "this name exists - another one";
+      message_ = "Nome ja existe - altere";
       return;
     }
     if (!storage::rename(path_, target)) {
-      message_ = "could not rename";
+      message_ = "Erro ao renomear";
       return;
     }
     refresh();
@@ -448,11 +448,11 @@ class RecorderApp : public App {
   }
 
   void drawNaming(M5Canvas &c) {
-    ui::header("Recorder", "SAVED");
+    ui::header("Gravador", "SALVO");
     c.setTextSize(1);
     c.setTextColor(WHITE);
     c.setCursor(4, 18);
-    c.print("Name the recording:");
+    c.print("Nome da gravacao:");
     c.drawRect(2, 30, 236, 24, YELLOW);
     c.setTextSize(2);
     c.setCursor(6, 35);
@@ -460,11 +460,11 @@ class RecorderApp : public App {
     if ((millis() / 400) % 2) c.print("_");               // blinking cursor
     c.setTextSize(1);
     c.setCursor(4, 60);
-    c.print("Enter: save");
+    c.print("Enter: salvar");
     c.setCursor(4, 71);
-    c.printf("empty or Esc: keep %s", list_.empty() || selected_ < 0 ? "" : list_[selected_].name.c_str());
+    c.printf("Vazio ou Esc: manter %s", list_.empty() || selected_ < 0 ? "" : list_[selected_].name.c_str());
     c.setCursor(4, 82);
-    c.print("letters, digits, - _ and spaces");
+    c.print("Letras, numeros, - _ e espacos");
     if (message_[0]) {
       c.setTextColor(ORANGE);
       c.setCursor(4, 98);
@@ -482,7 +482,7 @@ class RecorderApp : public App {
     if (!file_ || file_.read(header, sizeof(header)) != sizeof(header) ||
         !dsp::readWavHeader(header, playRate_, dataBytes)) {
       if (file_) file_.close();
-      message_ = "not a playable WAV file";
+      message_ = "WAV incompativel";
       return;
     }
     audio_in::stop();                                  // the speaker needs the I2S bus

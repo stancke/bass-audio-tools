@@ -47,7 +47,7 @@ void makeClick(int16_t *out, float hz, float level) {
 
 class MetronomeApp : public App {
  public:
-  const char *name() const override { return "Metronome"; }
+  const char *name() const override { return "Metronomo"; }
   uint32_t sampleRate() const override { return 0; }   // no microphone
 
   void enter() override {
@@ -91,10 +91,10 @@ class MetronomeApp : public App {
     static const Action ACTIONS[] = {
         {"Tempo +5", {'='}},
         {"Tempo -5", {'-'}},
-        {"Time signature", {'m'}},
+        {"Compasso", {'m'}},
         {"Volume +", {';'}},
         {"Volume -", {'.'}},
-        {"Tempo from BPM", {'l'}},
+        {"Tempo do BPM", {'l'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -102,13 +102,13 @@ class MetronomeApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {"Enter", "start / stop"},
+        {"Enter", "Iniciar / parar"},
         {", /", "tempo -1 / +1"},
         {"- =", "tempo -5 / +5"},
-        {"space", "tap the tempo"},
+        {"space", "Marcar tempo"},
         {"m", "2/4  3/4  4/4  6/8"},
-        {"; .", "volume + / -"},
-        {"l", "take the tempo from BPM"},
+        {"; .", "Volume + / -"},
+        {"l", "Usar tempo do BPM"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -143,7 +143,7 @@ class MetronomeApp : public App {
   }
 
   void draw(M5Canvas &c) override {
-    ui::header("Metronome", METER_NAMES[meter_.load()]);
+    ui::header("Metronomo", METER_NAMES[meter_.load()]);
     int beats = METERS[meter_.load()];
     int shown = shownBeat_;
     bool flash = running_ && (esp_timer_get_time() - lastBeatUs_) < FLASH_MS * 1000;
@@ -182,14 +182,14 @@ class MetronomeApp : public App {
     c.setTextColor(running_ ? GREEN : WHITE);
     if (!taskOk_) {
       c.setTextColor(RED);
-      c.print("not enough memory - Esc, try again");
+      c.print("Sem memoria - Esc e tente");
     } else {
-      c.print(running_ ? "running - Enter: stop" : "Enter: start");
+      c.print(running_ ? "Tocando - Enter: parar" : "Enter: iniciar");
     }
     if (fromBpmApp_ > 0 && fromBpmApp_ != bpm_.load()) {
       c.setTextColor(YELLOW);
       c.setCursor(10, 113);
-      c.printf("l: take %d BPM from the BPM app", fromBpmApp_);
+      c.printf("l: usar %d BPM detectado", fromBpmApp_);
     }
     ui::footerHelp();
   }

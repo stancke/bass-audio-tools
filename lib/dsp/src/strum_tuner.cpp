@@ -66,7 +66,7 @@ std::vector<float> StrumTuner::scan(double loHz, double hiHz) const {
 void StrumTuner::setBackground(const float *ring, size_t start, float a4, const int *midi) {
   size_t n = windowed_.size();
   for (size_t i = 0; i < n; i++) windowed_[i] = ring[(start + i) % n] * window_[i];
-  for (int s = 0; s < GUITAR_STRINGS; s++) {
+  for (int s = 0; s < BASS_STRINGS; s++) {
     double target = frequencyOfMidi(midi[s], a4);
     for (int k = 1; k <= 2; k++) {
       double lo, hi;
@@ -132,11 +132,11 @@ StrumTuner::Peak StrumTuner::pickPeak(double loHz, double hiHz, int band, const 
   return best;
 }
 
-void StrumTuner::analyse(const float *x, float a4, StringReading out[GUITAR_STRINGS], const int *midi) {
+void StrumTuner::analyse(const float *x, float a4, StringReading out[BASS_STRINGS], const int *midi) {
   for (size_t i = 0; i < windowed_.size(); i++) windowed_[i] = x[i] * window_[i];
 
   double strongest = 0;
-  for (int s = 0; s < GUITAR_STRINGS; s++) {
+  for (int s = 0; s < BASS_STRINGS; s++) {
     double target = frequencyOfMidi(midi[s], a4);
     // fundamental (k = 1) and 2nd harmonic (k = 2), each as cents of the string
     double cents[2], amp[2];
@@ -165,12 +165,12 @@ void StrumTuner::analyse(const float *x, float a4, StringReading out[GUITAR_STRI
   }
   // a string counts as found when its peak is clear: above MIN_AMPLITUDE and
   // not tiny next to the loudest string (at least 3 %)
-  for (int s = 0; s < GUITAR_STRINGS; s++)
+  for (int s = 0; s < BASS_STRINGS; s++)
     out[s].found = out[s].amplitude >= 0.03 * strongest && out[s].amplitude >= MIN_AMPLITUDE;
 }
 
-void applyCalibration(StringReading out[GUITAR_STRINGS], const float offsets[GUITAR_STRINGS]) {
-  for (int s = 0; s < GUITAR_STRINGS; s++) {
+void applyCalibration(StringReading out[BASS_STRINGS], const float offsets[BASS_STRINGS]) {
+  for (int s = 0; s < BASS_STRINGS; s++) {
     out[s].cents -= offsets[s];
     out[s].hz *= std::pow(2.0f, -offsets[s] / 1200);
   }

@@ -20,10 +20,10 @@ namespace {
 const int NUT_X = 24;              // line after the first column (open strings / fret 12)
 const int FRET_WIDTH = 18;
 const int FRETS_SHOWN = 12;        // after the first column
-const int STRING_TOP = 42;         // the high E string
-const int STRING_GAP = 14;
+const int STRING_TOP = 46;         // the high E string
+const int STRING_GAP = 22;
 const int DOT_RADIUS = 4;
-const char *STRING_LABELS = "EADGBe";
+const char *STRING_LABELS = "EADG";
 const int MARKED_FRETS[] = {3, 5, 7, 9, 12, 15, 17, 19, 21, 24};
 const char *LETTERS = "cdefgab";
 const int LETTER_PITCH[] = {0, 2, 4, 5, 7, 9, 11};
@@ -36,7 +36,7 @@ const dsp::SpelledNote KEYS[] = {{0, 0}, {0, 1}, {1, 2}, {2, 3}, {2, 4}, {3, 5},
 
 class ScalesApp : public App {
  public:
-  const char *name() const override { return "Scales"; }
+  const char *name() const override { return "Escalas"; }
   uint32_t sampleRate() const override { return 0; }   // no microphone
 
   void enter() override {
@@ -58,10 +58,10 @@ class ScalesApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"Next key", {0, false, false, NEXT_ROOT}},
-        {"Previous key", {0, false, false, PREVIOUS_ROOT}},
-        {"Frets 0-12", {';'}},
-        {"Frets 12-24", {'.'}},
+        {"Proximo tom", {0, false, false, NEXT_ROOT}},
+        {"Tom anterior", {0, false, false, PREVIOUS_ROOT}},
+        {"Casas 0-12", {';'}},
+        {"Casas 12-24", {'.'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -69,11 +69,11 @@ class ScalesApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {"a...g", "the key (then # or b)"},
-        {", /", "previous / next scale"},
-        {"; .", "frets 0-12 / 12-24"},
-        {nullptr, "orange = root (1)"},
-        {nullptr, "blue = blue note (blues)"},
+        {"a...g", "Tom (depois # ou b)"},
+        {", /", "Escala anterior / proxima"},
+        {"; .", "Casas 0-12 / 12-24"},
+        {nullptr, "Laranja = tonica (1)"},
+        {nullptr, "Azul = blue note (blues)"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -113,7 +113,7 @@ class ScalesApp : public App {
   }
 
   void draw(M5Canvas &c) override {
-    ui::header("Scales", firstFret_ ? "frets 12-24" : "frets 0-12");
+    ui::header("Escalas", firstFret_ ? "Casas 12-24" : "Casas 0-12");
 
     // "A minor pentatonic"
     char root[6];
@@ -135,7 +135,7 @@ class ScalesApp : public App {
     noteCount_ = dsp::scaleNotes(root_, type_, notes_, 7);
   }
 
-  static int stringY(int s) { return STRING_TOP + (5 - s) * STRING_GAP; }
+  static int stringY(int s) { return STRING_TOP + (3 - s) * STRING_GAP; }
 
   // x of the centre of a fret column; column 0 = left of the nut line
   static int columnX(int column) {
@@ -145,13 +145,13 @@ class ScalesApp : public App {
   void drawFretboard(M5Canvas &c) {
     int right = NUT_X + FRETS_SHOWN * FRET_WIDTH - 1;
     c.setTextSize(1);
-    for (int s = 0; s < 6; s++) {
+    for (int s = 0; s < dsp::BASS_STRINGS; s++) {
       c.drawFastHLine(NUT_X - 14, stringY(s), right - NUT_X + 15, LIGHTGREY);
       c.setTextColor(YELLOW);
       c.setCursor(1, stringY(s) - 3);
       c.print(STRING_LABELS[s]);
     }
-    int top = stringY(5), height = stringY(0) - stringY(5) + 1;
+    int top = stringY(3), height = stringY(0) - stringY(3) + 1;
     for (int f = 1; f <= FRETS_SHOWN; f++) c.drawFastVLine(NUT_X + f * FRET_WIDTH - 1, top, height, LIGHTGREY);
     if (firstFret_ == 0) c.fillRect(NUT_X - 2, top, 3, height, WHITE);   // the nut
     else c.drawFastVLine(NUT_X, top, height, LIGHTGREY);
@@ -168,9 +168,9 @@ class ScalesApp : public App {
     }
 
     // the notes of the scale
-    for (int s = 0; s < 6; s++) {
+    for (int s = 0; s < dsp::BASS_STRINGS; s++) {
       for (int column = 0; column <= FRETS_SHOWN; column++) {
-        int pitch = (dsp::GUITAR_MIDI[s] + firstFret_ + column) % 12;
+        int pitch = (dsp::BASS_MIDI[s] + firstFret_ + column) % 12;
         for (int i = 0; i < noteCount_; i++) {
           if (notes_[i].note.pitch != pitch) continue;
           drawNote(c, columnX(column), stringY(s), notes_[i], i == 0);

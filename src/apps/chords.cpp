@@ -1,17 +1,3 @@
-// Chords: a chord dictionary. Type a chord name (am7, f#m, bb, c9) and its
-// shape is drawn on a horizontal fretboard (high E string at the top, as the
-// guitar is seen when playing), with the fingers and the notes of the chord.
-//
-// Typing: letters are added to the name while they can continue it (slowly
-// too: "c" "#" "a" "d" "d" "9" = C#add9). A note letter (a...g) that cannot
-// continue it starts a new chord: after "am7", "d" shows D. Enter clears the
-// name - needed only when a letter could continue it: C, then A ("ca" can be
-// the start of "cadd9"), or A, then B ("ab" is A flat).
-// Keys: , / other shape of the chord, Del deletes the last letter.
-// M5StickS3 (no keyboard): A = next root, B = next shape (hold: previous),
-// the menu (double click on A) changes the root and the chord type.
-// No timing rule: looking for shift + 3 (#) easily takes a few seconds.
-// The microphone is not used.
 #include <cstring>
 #include "apps.h"
 #include "theory.h"
@@ -23,15 +9,15 @@
 namespace {
 
 const int MAX_TEXT = 8;
-const int MAX_SHAPES = 6;
+
 
 // the fretboard
 const int NUT_X = 24;
-const int FRET_WIDTH = 42;
-const int FRETS_SHOWN = 5;
-const int STRING_TOP = 48;         // the high E string
-const int STRING_GAP = 13;
-const char *STRING_LABELS = "EADGBe";
+const int FRET_WIDTH = 18;
+const int FRETS_SHOWN = 12;
+const int STRING_TOP = 47;         // the high E string
+const int STRING_GAP = 20;
+const char *STRING_LABELS = "EADG";
 
 bool isNoteLetter(char ch) { return ch >= 'a' && ch <= 'g'; }
 
@@ -42,7 +28,7 @@ const char *const ROOTS[] = {"c", "c#", "d", "eb", "e", "f", "f#", "g", "ab", "a
 
 class ChordsApp : public App {
  public:
-  const char *name() const override { return "Chords"; }
+  const char *name() const override { return "Arpejos"; }
   uint32_t sampleRate() const override { return 0; }   // no microphone
 
   void enter() override {
@@ -63,10 +49,10 @@ class ChordsApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"Next root", {0, false, false, NEXT_ROOT}},
-        {"Previous root", {0, false, false, PREVIOUS_ROOT}},
-        {"Next type", {0, false, false, NEXT_TYPE}},
-        {"Previous type", {0, false, false, PREVIOUS_TYPE}},
+        {"Proxima tonica", {0, false, false, NEXT_ROOT}},
+        {"Tonica anterior", {0, false, false, PREVIOUS_ROOT}},
+        {"Proximo acorde", {0, false, false, NEXT_TYPE}},
+        {"Acorde anterior", {0, false, false, PREVIOUS_TYPE}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -74,13 +60,13 @@ class ChordsApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {nullptr, "type a chord: am7  f#m  bb  c9"},
-        {nullptr, "types: m 7 maj7 m7 sus2 sus4"},
+        {nullptr, "Digite: am7  f#m  bb  c9"},
+        {nullptr, "Tipos: m 7 maj7 m7 sus2 sus4"},
         {nullptr, "       dim aug 6 9 add9 5"},
-        {", /", "other shape of the chord"},
-        {"Del", "delete the last letter"},
-        {"Enter", "clear, type a new chord"},
-        {nullptr, "orange = root, number = finger"},
+        {", /", "casas 0-12 / 12-24"},
+        {"Del", "Apagar ultima letra"},
+        {"Enter", "Limpar e digitar acorde"},
+        {nullptr, "laranja = tonica; verde = acorde"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -109,15 +95,14 @@ class ChordsApp : public App {
       if (length > 0) text_[length - 1] = 0;
       update();
     }
-    if (key.ch == ',' && shapeCount_ > 0) shape_ = (shape_ + shapeCount_ - 1) % shapeCount_;
-    if (key.ch == '/' && shapeCount_ > 0) shape_ = (shape_ + 1) % shapeCount_;
+    if (key.ch == ',') firstFret_ = 0;
+    if (key.ch == '/') firstFret_ = 12;
     if (key.ch && key.ch != ',' && key.ch != '/') type(key.ch);
   }
 
   void draw(M5Canvas &c) override {
-    char position[8] = "";
-    if (valid_ && shapeCount_ > 1) snprintf(position, sizeof(position), "%d/%d", shape_ + 1, shapeCount_);
-    ui::header("Chords", position);
+    const char *position = firstFret_ ? "12-24" : "0-12";
+    ui::header("Arpejos", position);
 
     // the name: as typed while it is not complete
     c.setTextSize(3);
@@ -134,7 +119,7 @@ class ChordsApp : public App {
       c.setTextSize(1);
       c.setTextColor(WHITE);
       c.setCursor(4, 44);
-      c.print(invalid_ ? "unknown chord - Del to fix" : text_[0] ? "Enter: start again" : "type the chord name...");
+      c.print(invalid_ ? "Acorde invalido - Del" : text_[0] ? "Enter: limpar" : "Digite o acorde...");
     }
     if (!valid_) {
       ui::footerHelp();
@@ -145,7 +130,7 @@ class ChordsApp : public App {
     char name[12];
     dsp::chordName(chord_, name);
     int x = 4 + c.textWidth(name) + 10;
-    c.setTextSize(2);
+    c.setTextSize(1);
     dsp::ChordTone tones[6];
     int count = dsp::chordTones(chord_, tones, 6);
     for (int i = 0; i < count; i++) {
@@ -157,7 +142,7 @@ class ChordsApp : public App {
       x += c.textWidth(note) + 6;   // C#add9: C# E# G# D# just fits
     }
 
-    if (shapeCount_ > 0) drawShape(c, shapes_[shape_]);
+    drawMap(c);
     ui::footerHelp();
   }
 
@@ -191,92 +176,38 @@ class ChordsApp : public App {
     strcpy(pretty_, text_);
     if (pretty_[0]) pretty_[0] = (char)toupper(pretty_[0]);
     if (!valid_) return;
-    bool changed = chord.root.pitch != chord_.root.pitch || chord.type != chord_.type;
     chord_ = chord;
-    shapeCount_ = dsp::chordVoicings(chord_, shapes_, MAX_SHAPES);
-    if (changed || shape_ >= shapeCount_) shape_ = 0;
   }
 
-  static int stringY(int s) { return STRING_TOP + (5 - s) * STRING_GAP; }
+  static int stringY(int s) { return STRING_TOP + (3 - s) * STRING_GAP; }
 
-  bool isRoot(int s, int fret) const {
-    return (dsp::GUITAR_MIDI[s] + fret) % 12 == chord_.root.pitch;
-  }
-
-  void drawShape(M5Canvas &c, const dsp::Voicing &v) {
-    // which frets to show: from the nut, or from the lowest fret used
-    int lowest = 99, highest = 0;
-    for (int s = 0; s < 6; s++) {
-      if (v.fret[s] > 0) {
-        lowest = std::min(lowest, (int)v.fret[s]);
-        highest = std::max(highest, (int)v.fret[s]);
-      }
-    }
-    int first = highest <= FRETS_SHOWN ? 1 : lowest;
-    int right = NUT_X + FRETS_SHOWN * FRET_WIDTH;
-
-    // strings, frets, the nut, fret numbers
+  void drawMap(M5Canvas &c) {
     c.setTextSize(1);
-    for (int s = 0; s < 6; s++) {
-      int y = stringY(s);
-      c.drawFastHLine(NUT_X, y, right - NUT_X, LIGHTGREY);
-      c.setTextColor(YELLOW);
-      c.setCursor(1, y - 3);
-      c.print(STRING_LABELS[s]);
+    const int right = NUT_X + FRETS_SHOWN * FRET_WIDTH - 1;
+    for (int st = 0; st < dsp::BASS_STRINGS; ++st) {
+      int y = stringY(st);
+      c.drawFastHLine(NUT_X - 12, y, right-NUT_X+13, LIGHTGREY);
+      c.setTextColor(YELLOW); c.setCursor(1, y - 3); c.print(STRING_LABELS[st]);
     }
-    for (int f = 0; f <= FRETS_SHOWN; f++)
-      c.drawFastVLine(NUT_X + f * FRET_WIDTH, stringY(5), stringY(0) - stringY(5) + 1, LIGHTGREY);
-    if (first == 1) c.fillRect(NUT_X - 2, stringY(5), 3, stringY(0) - stringY(5) + 1, WHITE);
-    c.setTextColor(WHITE);
-    for (int f = 0; f < FRETS_SHOWN; f++) {
-      char number[4];
-      snprintf(number, sizeof(number), "%d", first + f);
-      c.setCursor(NUT_X + f * FRET_WIDTH + FRET_WIDTH / 2 - c.textWidth(number) / 2, stringY(0) + 6);
-      c.print(number);
-    }
-
-    // barre: the index finger over several strings at one fret
-    int barreFret = 0, barreLow = 6, barreHigh = -1;
-    for (int s = 0; s < 6; s++) {
-      if (v.finger[s] == 1 && v.fret[s] > 0) {
-        barreFret = v.fret[s];
-        barreLow = std::min(barreLow, s);
-        barreHigh = std::max(barreHigh, s);
+    for (int col = 0; col <= FRETS_SHOWN; ++col) {
+      int x = col == 0 ? NUT_X - 8 : NUT_X + (col - 1)*FRET_WIDTH + FRET_WIDTH/2;
+      if (col > 0) c.drawFastVLine(NUT_X + col*FRET_WIDTH-1, stringY(3), 61, DARKGREY);
+      int fret = firstFret_ + col;
+      if (col == 0 || col == 3 || col == 5 || col == 7 || col == 9 || col == 12) {
+        c.setTextColor(WHITE); c.setCursor(x - 5, 112); c.print(fret);
       }
-    }
-    if (barreHigh > barreLow) {
-      int x = fretX(barreFret, first);
-      c.fillRoundRect(x - 5, stringY(barreHigh) - 5, 11, stringY(barreLow) - stringY(barreHigh) + 11, 5, GREEN);
-    }
-
-    // muted / open strings and the fingers
-    for (int s = 0; s < 6; s++) {
-      int y = stringY(s);
-      int fret = v.fret[s];
-      if (fret == dsp::MUTED) {
-        c.setTextColor(RED);
-        c.setCursor(12, y - 3);
-        c.print("x");
-      } else if (fret == 0) {
-        c.drawCircle(15, y, 4, isRoot(s, 0) ? ORANGE : GREEN);
-      } else {
-        int x = fretX(fret, first);
-        c.fillCircle(x, y, 6, isRoot(s, fret) ? ORANGE : GREEN);
-        c.setTextColor(BLACK);
-        c.setCursor(x - 2, y - 3);
-        c.print((int)v.finger[s]);
+      for (int st = 0; st < dsp::BASS_STRINGS; ++st) {
+        int degree = dsp::bassChordTone(chord_, st, fret);
+        if (degree >= 0) c.fillCircle(x, stringY(st), 4, degree == 0 ? ORANGE : GREEN);
       }
     }
   }
-
-  static int fretX(int fret, int first) { return NUT_X + (fret - first) * FRET_WIDTH + FRET_WIDTH / 2; }
 
   char text_[MAX_TEXT + 1] = "";
   char pretty_[MAX_TEXT + 1] = "";
   bool valid_ = false, invalid_ = false;
   dsp::Chord chord_ = {{0, 0}, 0};
-  dsp::Voicing shapes_[MAX_SHAPES];
-  int shapeCount_ = 0, shape_ = 0;
+  int firstFret_ = 0;
   bool fresh_ = false;
 };
 

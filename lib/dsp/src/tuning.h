@@ -1,4 +1,4 @@
-// Tuner helpers: guitar strings and a steady pitch for the needle.
+// Tuner helpers: bass strings and a steady pitch for the needle.
 // Pure C++ (no Arduino), unit-tested on the PC.
 #pragma once
 #include <cstddef>
@@ -6,8 +6,8 @@
 namespace dsp {
 
 // Standard guitar tuning, from the lowest (6th) string to the highest (1st).
-constexpr int GUITAR_STRINGS = 6;
-extern const int GUITAR_MIDI[GUITAR_STRINGS];   // E2 A2 D3 G3 B3 E4
+constexpr int BASS_STRINGS = 4;
+extern const int BASS_MIDI[BASS_STRINGS];   // E1 A1 D2 G2
 
 struct StringMatch {
   int index;       // 0 = low E (6th string) ... 5 = high E (1st string)
@@ -15,9 +15,9 @@ struct StringMatch {
   float cents;     // deviation from it; may be far beyond +-50
 };
 
-// The guitar string closest to `hz` (in musical distance).
+// The bass string closest to `hz` (in musical distance).
 // A low E tuned almost a semitone down is still "E -90", not "D# +10".
-StringMatch nearestGuitarString(float hz, float a4 = 440.0f);
+StringMatch nearestBassString(float hz, float a4 = 440.0f, bool harmonic = false);
 
 // Makes the detected pitch steady enough for a needle:
 //  - onset: after silence a pitch is shown only when `confirm` readings in a

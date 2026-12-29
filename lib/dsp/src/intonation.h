@@ -35,7 +35,7 @@ class NoteMeter {
 };
 
 struct IntonationReference {
-  int string = -1;          // 0 = low E ... 5 = high E, -1 = not a guitar string
+  int string = -1;          // 0 = low E ... 3 = G, -1 = not a bass string
   bool harmonic = false;    // the 12th-fret harmonic (octave) was played
   float octaveHz = 0;       // what the 12th fret should sound like
 };

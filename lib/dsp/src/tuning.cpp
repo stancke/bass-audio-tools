@@ -5,7 +5,7 @@
 
 namespace dsp {
 
-const int GUITAR_MIDI[GUITAR_STRINGS] = {40, 45, 50, 55, 59, 64};
+const int BASS_MIDI[BASS_STRINGS] = {28, 33, 38, 43};
 
 static float centsBetween(float hz, float reference) { return 1200 * std::log2(hz / reference); }
 
@@ -21,14 +21,14 @@ static float undoHarmonics(float hz, float reference) {
   return hz;
 }
 
-StringMatch nearestGuitarString(float hz, float a4) {
-  StringMatch best{0, GUITAR_MIDI[0], 0};
+StringMatch nearestBassString(float hz, float a4, bool harmonic) {
+  StringMatch best{0, BASS_MIDI[0], 0};
   float bestDistance = 1e9f;
-  for (int i = 0; i < GUITAR_STRINGS; i++) {
-    float cents = centsBetween(hz, frequencyOfMidi(GUITAR_MIDI[i], a4));
+  for (int i = 0; i < BASS_STRINGS; i++) {
+    float cents = centsBetween(hz, frequencyOfMidi(BASS_MIDI[i], a4) * (harmonic ? 2.0f : 1.0f));
     if (std::fabs(cents) < bestDistance) {
       bestDistance = std::fabs(cents);
-      best = {i, GUITAR_MIDI[i], cents};
+      best = {i, BASS_MIDI[i], cents};
     }
   }
   return best;

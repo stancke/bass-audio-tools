@@ -1,4 +1,4 @@
-// Polyphonic tuner: all six strings of a strummed chord at once.
+// Polyphonic tuner: all four strings of a strummed chord at once.
 //
 // We know where the strings should be (standard tuning), so we do not need to
 // split the chord in general. For every string we look only into a narrow band
@@ -46,7 +46,7 @@ constexpr float MIN_STRUM_AMPLITUDE = 40;
 // the tuner (key c, average of 3 strums). An unplugged electric guitar read
 // much flatter on the low E (-23.6, -8.5, -4.4, -1.2, +5.7, +1.7): other
 // guitars or strings: recalibrate (Strum tuner app, key c).
-constexpr float DEFAULT_CALIBRATION[6] = {-5.3f, -6.9f, -1.87f, -0.79f, 4.37f, -0.15f};
+constexpr float DEFAULT_CALIBRATION[BASS_STRINGS] = {0, 0, 0, 0};
 
 struct StringReading {
   bool found = false;    // a clear peak near the string's note
@@ -64,13 +64,13 @@ class StrumTuner {
 
   // The sound before the strum (`length()` samples, read from a ring buffer
   // starting at `start`); used by the next analyse() calls.
-  void setBackground(const float *ring, size_t start, float a4, const int *midi = GUITAR_MIDI);
+  void setBackground(const float *ring, size_t start, float a4, const int *midi = BASS_MIDI);
   void clearBackground() { hasBackground_ = false; }
 
   // Analyses one block of `length()` samples. `midi` are the target notes
-  // (default: standard tuning E2 A2 D3 G3 B3 E4).
-  void analyse(const float *x, float a4, StringReading out[GUITAR_STRINGS],
-               const int *midi = GUITAR_MIDI);
+  // (default: standard tuning E1 A1 D2 G2).
+  void analyse(const float *x, float a4, StringReading out[BASS_STRINGS],
+               const int *midi = BASS_MIDI);
 
  private:
   // amplitude of the windowed block at frequency hz
@@ -94,10 +94,10 @@ class StrumTuner {
   std::vector<float> windowed_;
   double windowSum_ = 0;
   bool hasBackground_ = false;
-  std::vector<float> background_[GUITAR_STRINGS * 2];   // coarse scans, per band
+  std::vector<float> background_[BASS_STRINGS * 2];   // coarse scans, per band
 };
 
 // Subtracts the calibration offsets (cents) from the readings.
-void applyCalibration(StringReading out[GUITAR_STRINGS], const float offsets[GUITAR_STRINGS]);
+void applyCalibration(StringReading out[BASS_STRINGS], const float offsets[BASS_STRINGS]);
 
 }  // namespace dsp

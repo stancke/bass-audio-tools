@@ -41,16 +41,16 @@ struct Rating {
 };
 
 const Rating RATINGS[] = {
-    {30, "Very quiet", GREEN},        {40, "Quiet room", GREEN},
-    {50, "Library, office", GREEN},   {60, "Conversation", GREENYELLOW},
-    {70, "Busy office, TV", GREENYELLOW}, {80, "Busy street", YELLOW},
-    {85, "Loud", YELLOW},             {95, "Harmful for hours", ORANGE},
-    {105, "Very loud!", RED},         {999, "Dangerous!", RED},
+    {30, "Muito silencioso", GREEN},        {40, "Sala silenciosa", GREEN},
+    {50, "Biblioteca, escritorio", GREEN},   {60, "Conversa", GREENYELLOW},
+    {70, "Escritorio, TV", GREENYELLOW}, {80, "Rua movimentada", YELLOW},
+    {85, "Alto", YELLOW},             {95, "Risco em exposicao longa", ORANGE},
+    {105, "Muito alto!", RED},         {999, "Dangerous!", RED},
 };
 
 class DecibelMeterApp : public App {
  public:
-  const char *name() const override { return "Decibel meter"; }
+  const char *name() const override { return "Decibelimetro"; }
   uint32_t sampleRate() const override { return RATE; }
   int micGain() const override { return NORMAL_GAIN; }
 
@@ -87,10 +87,10 @@ class DecibelMeterApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"A / Z weighting", {'a'}},
-        {"Calibrate / cancel", {'c'}},
-        {"Calibration +0.5 dB", {';'}},
-        {"Calibration -0.5 dB", {'.'}},
+        {"Ponderacao A / Z", {'a'}},
+        {"Calibrar / cancelar", {'c'}},
+        {"Calibrar +0.5 dB", {';'}},
+        {"Calibrar -0.5 dB", {'.'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -98,12 +98,12 @@ class DecibelMeterApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {"a", "A: like the ear, Z: flat"},
-        {"Enter", "reset Leq, Max, Min"},
-        {"c", "calibrate to a phone app"},
-        {nullptr, "Leq: average since reset"},
-        {nullptr, "Max / Min: loudest / quietest"},
-        {nullptr, "LOUD: range for very loud"},
+        {"a", "A: ouvido; Z: linear"},
+        {"Enter", "Zerar Leq, Max, Min"},
+        {"c", "Calibrar com app de celular"},
+        {nullptr, "Leq: media desde zerar"},
+        {nullptr, "Max / Min: maior / menor"},
+        {nullptr, "ALTO: faixa de alto volume"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -150,8 +150,8 @@ class DecibelMeterApp : public App {
 
     char right[24];
     snprintf(right, sizeof(right), "%s FAST%s", aWeighted ? "A" : "Z",
-             loudRange_ ? " LOUD" : "");
-    ui::header(calibrating_ ? "CALIBRATION" : "Decibel meter", right);
+             loudRange_ ? " ALTO" : "");
+    ui::header(calibrating_ ? "CALIBRACAO" : "Decibelimetro", right);
 
     // big number and unit
     c.setTextColor(overload_ ? RED : WHITE);
@@ -165,7 +165,7 @@ class DecibelMeterApp : public App {
       c.setTextSize(1);
       c.setTextColor(ORANGE);
       c.setCursor(152, 38);
-      c.print("uncalib.");
+      c.print("sem cal.");
     }
 
     drawBar(c, level);
@@ -197,7 +197,7 @@ class DecibelMeterApp : public App {
     c.setTextSize(2);
     c.setTextColor(r->color);
     c.setCursor(2, 105);
-    c.print(overload_ ? "OVERLOAD" : r->text);
+    c.print(overload_ ? "SOBRECARGA" : r->text);
 
     ui::footerHelp();
   }
@@ -233,12 +233,12 @@ class DecibelMeterApp : public App {
     c.setTextSize(1);
     c.setTextColor(WHITE);
     c.setCursor(2, 92);
-    c.print("Play steady noise, measure it with a");
+    c.print("Use um som continuo e meca com");
     c.setCursor(2, 102);
-    c.print("phone app next to the Cardputer and");
+    c.print("um celular junto ao Cardputer.");
     c.setCursor(2, 112);
-    c.printf("set the same value.   (offset %.1f)", calEdit_);
-    ui::footer(";. 0.5dB  ,/ 5dB  Enter save  c cancel");
+    c.printf("Ajuste o valor. (offset %.1f)", calEdit_);
+    ui::footer(";. 0.5dB ,/ 5dB Enter salva c sai");
   }
 
   void updateRange(int peak) {
@@ -247,7 +247,7 @@ class DecibelMeterApp : public App {
       es8311::setPgaGain(LOUD_GAIN);
       skipSamples_ = SKIP_AFTER_SWITCH;
       quietSinceMs_ = 0;
-      Serial.println("range: LOUD");
+      Serial.println("Faixa: ALTA");
     } else if (loudRange_) {
       if (meter_->slowDb() < BACK_TO_NORMAL_DBFS) {
         if (quietSinceMs_ == 0) quietSinceMs_ = millis();
@@ -255,7 +255,7 @@ class DecibelMeterApp : public App {
           loudRange_ = false;
           es8311::setPgaGain(NORMAL_GAIN);
           skipSamples_ = SKIP_AFTER_SWITCH;
-          Serial.println("range: NORMAL");
+          Serial.println("Faixa: NORMAL");
         }
       } else {
         quietSinceMs_ = 0;

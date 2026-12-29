@@ -18,7 +18,7 @@
 namespace {
 
 const int RATE = 16000;
-const size_t WINDOW = 2048;      // samples analysed at once (128 ms)
+const size_t WINDOW = 2304;      // samples analysed at once (128 ms)
 const size_t HOP = 1024;         // analyse after every 1024 new samples (~16x per second)
 const size_t DUMP_SAMPLES = 3 * RATE;      // wanted length (shorter if RAM is short)
 const size_t PREROLL = RATE / 10;          // 0.1 s kept before the pluck
@@ -27,7 +27,7 @@ const float TRIGGER_DB = 15;               // this much above the quiet level
 
 class MicTestApp : public App {
  public:
-  const char *name() const override { return "Mic test"; }
+  const char *name() const override { return "Teste de mic"; }
   uint32_t sampleRate() const override { return RATE; }
   int micGain() const override { return settings::getInt("g_mic", 24); }
 
@@ -35,8 +35,8 @@ class MicTestApp : public App {
     history_.assign(WINDOW, 0);
     ordered_.assign(WINDOW, 0);
     signal_.assign(WINDOW, 0);
-    yin_ = new dsp::YinDetector(RATE, 60, 1000, 1024);
-    newSamples_ = 0;
+    yin_ = new dsp::YinDetector(RATE, 30, 1100, 1536);
+    newSamples_ = writePos_ = 0;
     smoothPower_ = 0;
     shownHz_ = 0;
     sweeping_ = false;
@@ -73,10 +73,10 @@ class MicTestApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"Mic gain +", {';'}},
-        {"Mic gain -", {'.'}},
-        {"Gain test", {'g'}},
-        {"Sample dump (serial)", {'d'}},
+        {"Ganho mic +", {';'}},
+        {"Ganho mic -", {'.'}},
+        {"Teste de ganho", {'g'}},
+        {"Amostras (serial)", {'d'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -84,11 +84,11 @@ class MicTestApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {"; .", "gain + / - (3 dB steps)"},
-        {"g", "gain test: play a steady"},
-        {"", "tone, see serial log"},
-        {"d", "send 3 s of sound to PC"},
-        {nullptr, "CLIP: too loud, less gain"},
+        {"; .", "Ganho +/- (3 dB)"},
+        {"g", "Teste de ganho: som continuo"},
+        {"", "veja log serial"},
+        {"d", "Enviar 3 s de som ao PC"},
+        {nullptr, "CLIP: reduza o ganho"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -107,10 +107,10 @@ class MicTestApp : public App {
   void draw(M5Canvas &c) override {
     char right[24];
     snprintf(right, sizeof(right), "PGA %d dB", es8311::pgaGain());
-    const char *title = dumpState_ == DumpState::Armed       ? "ARMED - pluck now!"
-                        : dumpState_ == DumpState::Recording ? "RECORDING..."
-                        : sweeping_                          ? "GAIN TEST - steady tone!"
-                                                             : "Mic test";
+    const char *title = dumpState_ == DumpState::Armed       ? "PRONTO - toque!"
+                        : dumpState_ == DumpState::Recording ? "GRAVANDO..."
+                        : sweeping_                          ? "GANHO - som continuo!"
+                                                             : "Teste de mic";
     ui::header(title, right);
 
     // loudness: number + bar (-80 dBFS left, 0 dBFS right)

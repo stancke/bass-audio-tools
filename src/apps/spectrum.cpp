@@ -46,8 +46,8 @@ const char *const LABELS_THIRD[dsp::THIRD_OCTAVE_BANDS] = {"50", nullptr, nullpt
                                       "2k", nullptr, nullptr, "4k", nullptr, nullptr, "8k", nullptr,
                                       nullptr, "16k"};
 const Mode MODES[] = {
-    {"16 bars", 2048, 16, 60, 16000, 13, 15, 1, nullptr},                    // 16 x 15 = 240 px
-    {"1/3 oct", 4096, dsp::THIRD_OCTAVE_BANDS, dsp::THIRD_OCTAVE_MIN_HZ,
+    {"16 barras", 2048, 16, 30, 16000, 13, 15, 1, nullptr},                    // 16 x 15 = 240 px
+    {"1/3 oit", 4096, dsp::THIRD_OCTAVE_BANDS, dsp::THIRD_OCTAVE_MIN_HZ,
      dsp::THIRD_OCTAVE_MAX_HZ, 7, 9, 3, LABELS_THIRD},                          // 26 x 9 = 234 px
 };
 
@@ -69,7 +69,7 @@ const float PEAK_HOLD_MS = 800, PEAK_FALL_DB_S = 20;
 
 class SpectrumApp : public App {
  public:
-  const char *name() const override { return "Spectrum"; }
+  const char *name() const override { return "Espectro"; }
   uint32_t sampleRate() const override { return RATE; }
   int micGain() const override { return 18; }
 
@@ -103,7 +103,7 @@ class SpectrumApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"16 bars / 1/3 octave", {'m'}},
+        {"16 barras / 1/3 oitava", {'m'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -111,12 +111,12 @@ class SpectrumApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {"Enter", "peaks on / off"},
-        {", /", "bar range 20/30/40 dB"},
-        {"", "(smaller = livelier bars)"},
-        {"m", "16 bars / 1/3 octaves (26)"},
-        {nullptr, "bars: 50-60 Hz (left) - 16 kHz"},
-        {nullptr, "the sensitivity is automatic"},
+        {"Enter", "Picos liga / desliga"},
+        {", /", "Faixa 20/30/40 dB"},
+        {"", "(menor = barras mais ativas)"},
+        {"m", "16 barras / 1/3 oitava (26)"},
+        {nullptr, "Barras: graves a agudos"},
+        {nullptr, "Sensibilidade automatica"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -140,8 +140,8 @@ class SpectrumApp : public App {
   void draw(M5Canvas &c) override {
     char right[24];
     const Mode &m = MODES[mode_];
-    snprintf(right, sizeof(right), "%s  %.0f dB%s", m.name, RANGES_DB[rangeIndex_], showPeaks_ ? "  peaks" : "");
-    ui::header("Spectrum", right);
+    snprintf(right, sizeof(right), "%s  %.0f dB%s", m.name, RANGES_DB[rangeIndex_], showPeaks_ ? "  picos" : "");
+    ui::header("Espectro", right);
     bool warning = messageMs_ != 0 && millis() - messageMs_ < 2500;
     for (int b = 0; b < m.bands; b++) {
       int x = m.left + b * m.barStep;
@@ -163,7 +163,7 @@ class SpectrumApp : public App {
       c.setTextSize(1);
       c.setTextColor(ORANGE);
       c.setCursor(4, 15);
-      c.print("not enough memory for 1/3 octaves");
+      c.print("Sem memoria para 1/3 oitava");
     }
 
     // frequency labels under some bars

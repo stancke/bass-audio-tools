@@ -16,7 +16,6 @@
 #include "decaying_high_e.h"
 #include "decimator.h"
 #include "strum_tuner.h"
-#include "strums.h"
 #include "fft.h"
 #include "spectrum.h"
 #include "auto_range.h"
@@ -98,10 +97,19 @@ void test_pitch_high_notes() {
   for (float hz : notes) TEST_ASSERT_FLOAT_WITHIN(hz * 0.00015f, hz, detectPitch(hz));
 }
 
-void test_pitch_guitar_strings() {
-  // standard tuning E2 A2 D3 G3 B3 E4
-  const float strings[] = {82.41f, 110.00f, 146.83f, 196.00f, 246.94f, 329.63f};
-  for (float hz : strings) TEST_ASSERT_FLOAT_WITHIN(0.1f, hz, detectPitch(hz));
+void test_pitch_bass_strings() {
+  for(int midi : dsp::BASS_MIDI) {
+    float hz = dsp::frequencyOfMidi(midi);
+    dsp::YinDetector yin(RATE,30,1100,1536);
+    for(float factor : {1.0f, 2.0f}) {
+      auto signal = toFloat(tone(hz*factor, 5000, yin.samplesNeeded(), {0.6f,0.3f}));
+      float got=yin.detect(signal.data(),signal.size());
+      TEST_ASSERT_FLOAT_WITHIN(0.6f,0.0f,1200.0f*std::log2(got/(hz*factor)));
+    }
+  }
+  dsp::YinDetector yin(RATE,30,125,1536);
+  auto signal=toFloat(tone(41.20344f,4000,yin.samplesNeeded(), {2.5f,0.3f}));
+  TEST_ASSERT_FLOAT_WITHIN(0.1f,41.20344f,yin.detect(signal.data(),signal.size()));
 }
 
 void test_pitch_with_strong_harmonics() {
@@ -266,28 +274,31 @@ void test_meter_fast_is_faster_than_slow() {
 // ---------- tuner ----------
 
 void test_nearest_string_in_tune() {
-  dsp::StringMatch m = dsp::nearestGuitarString(110.0f);
-  TEST_ASSERT_EQUAL(1, m.index);                  // A string
-  TEST_ASSERT_FLOAT_WITHIN(0.05f, 0.0f, m.cents);
+  for (int i=0;i<dsp::BASS_STRINGS;++i) {
+    float hz=dsp::frequencyOfMidi(dsp::BASS_MIDI[i]);
+    auto m=dsp::nearestBassString(hz);
+    TEST_ASSERT_EQUAL(i,m.index);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,0.0f,m.cents);
+    auto h=dsp::nearestBassString(hz*2,440,true);
+    TEST_ASSERT_EQUAL(i,h.index);
+    TEST_ASSERT_FLOAT_WITHIN(0.01f,0.0f,h.cents);
+  }
 }
 
 void test_nearest_string_far_out_of_tune() {
-  // low E almost a semitone flat: still the E string, not D#
-  dsp::StringMatch m = dsp::nearestGuitarString(78.0f);
-  TEST_ASSERT_EQUAL(0, m.index);
-  TEST_ASSERT_FLOAT_WITHIN(0.5f, -95.1f, m.cents);
-  // 120 Hz lies between A2 (110) and D3 (146.8): A +150.6 c is closer than D -349.2 c
-  m = dsp::nearestGuitarString(120.0f);
-  TEST_ASSERT_EQUAL(1, m.index);
-  TEST_ASSERT_FLOAT_WITHIN(0.5f, 150.6f, m.cents);
+  auto m=dsp::nearestBassString(39.0f);
+  TEST_ASSERT_EQUAL(0,m.index);
+  TEST_ASSERT_FLOAT_WITHIN(0.5f,-95.1f,m.cents);
+  m=dsp::nearestBassString(60.0f);
+  TEST_ASSERT_EQUAL(1,m.index);
+  TEST_ASSERT_FLOAT_WITHIN(0.5f,150.6f,m.cents);
 }
 
 void test_nearest_string_high_e_and_reference() {
-  dsp::StringMatch m = dsp::nearestGuitarString(331.0f);
-  TEST_ASSERT_EQUAL(5, m.index);
-  TEST_ASSERT_EQUAL(64, m.midi);
-  // with A4 = 442 Hz everything is 7.85 cents higher
-  TEST_ASSERT_FLOAT_WITHIN(0.1f, 0.0f, dsp::nearestGuitarString(110.5f, 442.0f).cents);
+  auto m=dsp::nearestBassString(98.0f);
+  TEST_ASSERT_EQUAL(3,m.index);
+  TEST_ASSERT_EQUAL(43,m.midi);
+  TEST_ASSERT_FLOAT_WITHIN(0.1f,0.0f,dsp::nearestBassString(55.25f,442.0f).cents);
 }
 
 void test_smoother_ignores_single_octave_jump() {
@@ -465,15 +476,15 @@ void test_decimator_blocks_what_would_fold_down() {
 
 // A strummed chord at 4 kHz: each string with harmonics (a little sharp, like
 // real strings), its own detune and loudness, plus some noise.
-static std::vector<float> chord(const float cents[6], const float amps[6], float noise = 0) {
+static std::vector<float> chord(const float cents[4], const float amps[4], float noise = 0) {
   const float fs = 4000;
   std::vector<float> x(4096, 0.0f);
   uint32_t seed = 777;
   for (size_t i = 0; i < x.size(); i++) {
     float t = i / fs;
     float v = 0;
-    for (int s = 0; s < 6; s++) {
-      float f = dsp::frequencyOfMidi(dsp::GUITAR_MIDI[s]) * std::pow(2.0f, cents[s] / 1200);
+    for (int s = 0; s < 4; s++) {
+      float f = dsp::frequencyOfMidi(dsp::BASS_MIDI[s]) * std::pow(2.0f, cents[s] / 1200);
       float decay = std::exp(-t * (0.5f + s * 0.4f));
       for (int k = 1; k <= 5; k++) {
         float stretch = 1 + 0.00005f * k * k;         // inharmonicity
@@ -489,39 +500,39 @@ static std::vector<float> chord(const float cents[6], const float amps[6], float
 }
 
 void test_strum_tuner_chord_in_tune() {
-  const float cents[6] = {0, 0, 0, 0, 0, 0};
-  const float amps[6] = {3000, 2500, 2500, 2000, 1500, 1500};
+  const float cents[4] = {0, 0, 0, 0};
+  const float amps[4] = {3000,2500,2500,2000};
   auto x = chord(cents, amps, 50);
   dsp::StrumTuner p(4000, 4096);
-  dsp::StringReading r[6];
+  dsp::StringReading r[4];
   p.analyse(x.data(), 440, r);
-  for (int s = 0; s < 6; s++) {
-    printf("in tune: string %d  %+.2f c  amp %.0f\n", 6 - s, r[s].cents, r[s].amplitude);
+  for (int s = 0; s < 4; s++) {
+    printf("in tune: string %d  %+.2f c  amp %.0f\n", 4 - s, r[s].cents, r[s].amplitude);
     TEST_ASSERT_TRUE(r[s].found);
     TEST_ASSERT_FLOAT_WITHIN(2.0f, 0.0f, r[s].cents);
   }
 }
 
 void test_strum_tuner_chord_out_of_tune() {
-  const float cents[6] = {-35, 12, -8, 27, -50, 18};
-  const float amps[6] = {3000, 2500, 2500, 2000, 1500, 1500};
+  const float cents[4] = {-35,12,-8,27};
+  const float amps[4] = {3000,2500,2500,2000};
   auto x = chord(cents, amps, 50);
   dsp::StrumTuner p(4000, 4096);
-  dsp::StringReading r[6];
+  dsp::StringReading r[4];
   p.analyse(x.data(), 440, r);
-  for (int s = 0; s < 6; s++) {
-    printf("detuned: string %d  expected %+.0f  got %+.2f c\n", 6 - s, cents[s], r[s].cents);
+  for (int s = 0; s < 4; s++) {
+    printf("detuned: string %d  expected %+.0f  got %+.2f c\n", 4 - s, cents[s], r[s].cents);
     TEST_ASSERT_TRUE(r[s].found);
     TEST_ASSERT_FLOAT_WITHIN(2.0f, cents[s], r[s].cents);
   }
 }
 
 void test_strum_tuner_missing_string() {
-  const float cents[6] = {0, 0, 0, 0, 0, 0};
-  const float amps[6] = {3000, 2500, 0, 2000, 1500, 1500};   // D string not played
+  const float cents[4] = {0, 0, 0, 0};
+  const float amps[4] = {3000,2500,0,2000};   // D string not played
   auto x = chord(cents, amps, 50);
   dsp::StrumTuner p(4000, 4096);
-  dsp::StringReading r[6];
+  dsp::StringReading r[4];
   p.analyse(x.data(), 440, r);
   TEST_ASSERT_FALSE(r[2].found);
   TEST_ASSERT_TRUE(r[1].found);
@@ -529,77 +540,38 @@ void test_strum_tuner_missing_string() {
 }
 
 void test_strum_tuner_noise_only() {
-  const float cents[6] = {0, 0, 0, 0, 0, 0};
-  const float amps[6] = {0, 0, 0, 0, 0, 0};
+  const float cents[4] = {0, 0, 0, 0};
+  const float amps[4] = {0, 0, 0, 0};
   auto x = chord(cents, amps, 1.0f);
   dsp::StrumTuner p(4000, 4096);
-  dsp::StringReading r[6];
+  dsp::StringReading r[4];
   p.analyse(x.data(), 440, r);
-  for (int s = 0; s < 6; s++) TEST_ASSERT_FALSE(r[s].found);
+  for (int s = 0; s < 4; s++) TEST_ASSERT_FALSE(r[s].found);
 }
 
-static void analyseStrum(const int16_t *block, size_t n, dsp::StringReading r[6]) {
-  std::vector<float> x(block + 600, block + n);    // skip the pluck noise, like the app
-  dsp::StrumTuner p(4000, 4096);
-  TEST_ASSERT_TRUE(x.size() >= 4096);
-  p.analyse(x.data(), 440, r);
+void test_strum_tuner_calibration_on_bass() {
+  dsp::StringReading r[4] = {};
+  const float offsets[4] = {-2,3,5,-7};
+  for(int i=0;i<4;++i) { r[i].cents=offsets[i]; r[i].hz=dsp::frequencyOfMidi(dsp::BASS_MIDI[i])*std::pow(2.f,offsets[i]/1200.f); r[i].found=true; }
+  dsp::applyCalibration(r,offsets);
+  for(int i=0;i<4;++i) {
+    TEST_ASSERT_FLOAT_WITHIN(.01f,0.f,r[i].cents);
+    TEST_ASSERT_FLOAT_WITHIN(.01f,dsp::frequencyOfMidi(dsp::BASS_MIDI[i]),r[i].hz);
+    TEST_ASSERT_EQUAL_FLOAT(0.f,dsp::DEFAULT_CALIBRATION[i]);
+  }
 }
-
 void test_strum_tuner_ignores_steady_background_tone() {
-  // a steady 256 Hz tone in the room (like the one heard in real recordings)
-  // lies in the B string's band and is stronger than the B string itself
-  const float cents[6] = {0, 0, 0, 0, -25, 0};
-  const float amps[6] = {3000, 2500, 2500, 2000, 300, 1500};
-  auto strum = chord(cents, amps, 20);
-  std::vector<float> before(4096, 0.0f);
-  uint32_t seed = 99;
-  for (size_t i = 0; i < 4096; i++) {
-    float hum = 400 * std::sin(2 * PI_F * 256.0f * i / 4000);
-    seed = seed * 1103515245u + 12345u;
-    before[i] = hum + 20 * (((int32_t)(seed >> 16) % 2000) / 1000.0f - 1);
-    strum[i] += 400 * std::sin(2 * PI_F * 256.0f * (i + 4096) / 4000);
-  }
-  dsp::StrumTuner p(4000, 4096);
-  dsp::StringReading r[6];
-  p.setBackground(before.data(), 0, 440);
-  p.analyse(strum.data(), 440, r);
-  TEST_ASSERT_FLOAT_WITHIN(2.0f, -25.0f, r[4].cents);   // not +62 (the hum)
+  const float cents[4]={0,0,-25,0}, amps[4]={3000,2500,1500,2000};
+  auto strum=chord(cents,amps,10);
+  std::vector<float> before(4096);
+  for(size_t i=0;i<before.size();++i) {before[i]=2000*std::sin(2*PI_F*75.f*i/4000);strum[i]+=2000*std::sin(2*PI_F*75.f*(i+4096)/4000);}
+  dsp::StrumTuner p(4000,4096);
+  dsp::StringReading r[4];
+  p.setBackground(before.data(),0,440);
+  p.analyse(strum.data(),440,r);
+  TEST_ASSERT_TRUE(r[2].found);
+  TEST_ASSERT_FLOAT_WITHIN(5.f,-25.f,r[2].cents);
 }
-
-void test_strum_tuner_real_good_strum() {
-  dsp::StringReading r[6];
-  analyseStrum(STRUM_GOOD, sizeof(STRUM_GOOD) / sizeof(STRUM_GOOD[0]), r);
-  const float expected[6] = {1.9f, 7.9f, -1.2f, 6.5f, 1.4f, 7.2f};
-  for (int s = 0; s < 6; s++) {
-    TEST_ASSERT_TRUE(r[s].found);
-    TEST_ASSERT_FLOAT_WITHIN(0.5f, expected[s], r[s].cents);
-  }
-}
-
-// STRUM_TUNED was recorded on the unplugged electric guitar, so it is checked
-// with the calibration measured on that guitar (the firmware's default is
-// from an acoustic guitar).
-void test_strum_tuner_calibration_on_tuned_guitar() {
-  const float ELECTRIC_CALIBRATION[6] = {-23.6f, -8.5f, -4.4f, -1.2f, 5.7f, 1.7f};
-  dsp::StringReading r[6];
-  analyseStrum(STRUM_TUNED, sizeof(STRUM_TUNED) / sizeof(STRUM_TUNED[0]), r);
-  TEST_ASSERT_FLOAT_WITHIN(1.0f, -22.8f, r[0].cents);           // before: low E reads flat
-  dsp::applyCalibration(r, ELECTRIC_CALIBRATION);
-  for (int s = 0; s < 6; s++) {
-    TEST_ASSERT_TRUE(r[s].found);
-    TEST_ASSERT_FLOAT_WITHIN(1.5f, 0.0f, r[s].cents);            // after: all in tune
-  }
-}
-
-void test_strum_tuner_real_weak_strum() {
-  dsp::StringReading r[6];
-  analyseStrum(STRUM_WEAK, sizeof(STRUM_WEAK) / sizeof(STRUM_WEAK[0]), r);
-  // the app ignores a strum whose loudest string is below MIN_STRUM_AMPLITUDE
-  float strongest = 0;
-  for (int s = 0; s < 6; s++) strongest = std::max(strongest, r[s].amplitude);
-  TEST_ASSERT_TRUE(strongest < dsp::MIN_STRUM_AMPLITUDE);
-}
-
 // ---------- FFT and spectrum bands ----------
 
 void test_fft_matches_slow_dft() {
@@ -884,14 +856,16 @@ void test_note_meter_too_short_fails() {
 }
 
 void test_intonation_reference_open_or_harmonic() {
-  dsp::IntonationReference r = dsp::classifyReference(110.3f);      // open A
-  TEST_ASSERT_EQUAL(1, r.string);
-  TEST_ASSERT_FALSE(r.harmonic);
-  TEST_ASSERT_FLOAT_WITHIN(0.01f, 220.6f, r.octaveHz);
-  r = dsp::classifyReference(164.8f);                                 // low E harmonic
-  TEST_ASSERT_EQUAL(0, r.string);
-  TEST_ASSERT_TRUE(r.harmonic);
-  TEST_ASSERT_EQUAL(-1, dsp::classifyReference(123.0f).string);      // no string
+  for(int i=0;i<dsp::BASS_STRINGS;++i) {
+    float hz=dsp::frequencyOfMidi(dsp::BASS_MIDI[i]);
+    auto o=dsp::classifyReference(hz);
+    TEST_ASSERT_EQUAL(i,o.string); TEST_ASSERT_FALSE(o.harmonic);
+    TEST_ASSERT_FLOAT_WITHIN(.01f,2*hz,o.octaveHz);
+    auto h=dsp::classifyReference(2*hz);
+    TEST_ASSERT_EQUAL(i,h.string); TEST_ASSERT_TRUE(h.harmonic);
+    TEST_ASSERT_FLOAT_WITHIN(.01f,2*hz,h.octaveHz);
+  }
+  TEST_ASSERT_EQUAL(-1,dsp::classifyReference(123.f).string);
 }
 
 void test_intonation_cents() {
@@ -1006,62 +980,21 @@ void test_scale_spelling() {
 // Every shape of every chord (12 roots x all types): only chord notes, the
 // root in the bass, all notes except the 5th present, playable fingering.
 void test_chord_voicings() {
-  const char *roots[] = {"c", "c#", "d", "eb", "e", "f", "f#", "g", "ab", "a", "bb", "b"};
-  for (const char *root : roots) {
-    for (int t = 0; t < dsp::CHORD_TYPE_COUNT; t++) {
-      char text[12];
-      snprintf(text, sizeof(text), "%s%s", root, dsp::CHORD_TYPES[t].suffix);
-      dsp::Chord chord;
-      TEST_ASSERT_TRUE_MESSAGE(dsp::parseChord(text, chord) == dsp::ParseResult::Chord, text);
-      dsp::ChordTone tones[6];
-      int toneCount = dsp::chordTones(chord, tones, 6);
-      dsp::Voicing v[6];
-      int count = dsp::chordVoicings(chord, v, 6);
-      TEST_ASSERT_TRUE_MESSAGE(count >= 1, text);
-      for (int i = 0; i < count; i++) {
-        char message[40];
-        snprintf(message, sizeof(message), "%s shape %d", text, i + 1);
-        bool present[6] = {};
-        int lowest = -1, played = 0, minFret = 99, maxFret = 0;
-        int fingerFret[5] = {-1, -1, -1, -1, -1};
-        for (int s = 0; s < 6; s++) {
-          int fret = v[i].fret[s], finger = v[i].finger[s];
-          if (fret == dsp::MUTED) {
-            TEST_ASSERT_EQUAL_MESSAGE(0, finger, message);
-            continue;
-          }
-          played++;
-          int pitch = (dsp::GUITAR_MIDI[s] + fret) % 12;
-          if (lowest < 0) lowest = pitch;
-          bool inChord = false;
-          for (int k = 0; k < toneCount; k++)
-            if (tones[k].note.pitch == pitch) inChord = present[k] = true;
-          TEST_ASSERT_TRUE_MESSAGE(inChord, message);
-          if (fret == 0) {
-            TEST_ASSERT_EQUAL_MESSAGE(0, finger, message);
-            continue;
-          }
-          TEST_ASSERT_TRUE_MESSAGE(finger >= 1 && finger <= 4, message);
-          // one finger presses one fret (several strings there = a barre)
-          TEST_ASSERT_TRUE_MESSAGE(fingerFret[finger] < 0 || fingerFret[finger] == fret, message);
-          fingerFret[finger] = fret;
-          minFret = std::min(minFret, fret);
-          maxFret = std::max(maxFret, fret);
-        }
-        TEST_ASSERT_EQUAL_MESSAGE(chord.root.pitch, lowest, message);
-        TEST_ASSERT_TRUE_MESSAGE(played >= 3 || (played >= 2 && t == dsp::CHORD_TYPE_COUNT - 1), message);
-        TEST_ASSERT_TRUE_MESSAGE(maxFret - minFret <= 4, message);
-        // a higher finger never presses a lower fret than a lower finger
-        for (int a = 1; a <= 4; a++)
-          for (int b = a + 1; b <= 4; b++)
-            if (fingerFret[a] >= 0 && fingerFret[b] >= 0)
-              TEST_ASSERT_TRUE_MESSAGE(fingerFret[b] >= fingerFret[a], message);
-        for (int k = 0; k < toneCount; k++)
-          if (strncmp(tones[k].degree, "5", tones[k].degreeLength) != 0 || toneCount == 2)
-            TEST_ASSERT_TRUE_MESSAGE(present[k], message);
-      }
+  for(int root=0;root<12;++root) for(int t=0;t<dsp::CHORD_TYPE_COUNT;++t) {
+    dsp::Chord chord={{0,root},t};
+    dsp::ChordTone tones[6];
+    int n=dsp::chordTones(chord,tones,6);
+    bool seen[6]={};
+    for(int st=0;st<4;++st) for(int f=0;f<=24;++f) {
+      int got=dsp::bassChordTone(chord,st,f), expected=-1;
+      for(int k=0;k<n;++k) if(tones[k].note.pitch==(dsp::BASS_MIDI[st]+f)%12) expected=k;
+      TEST_ASSERT_EQUAL(expected,got);
+      if(got>=0) seen[got]=true;
     }
+    for(int k=0;k<n;++k) TEST_ASSERT_TRUE(seen[k]);
   }
+  dsp::Chord e={{2,4},0}; TEST_ASSERT_EQUAL(0,dsp::bassChordTone(e,0,0));
+  TEST_ASSERT_EQUAL(-1,dsp::bassChordTone(e,4,0));
 }
 
 // Min starts empty: a sound above 0 dBFS (loud range, samples scaled up) must
@@ -1084,7 +1017,7 @@ int main() {
   RUN_TEST(test_peak);
   RUN_TEST(test_pitch_a4);
   RUN_TEST(test_pitch_high_notes);
-  RUN_TEST(test_pitch_guitar_strings);
+  RUN_TEST(test_pitch_bass_strings);
   RUN_TEST(test_pitch_with_strong_harmonics);
   RUN_TEST(test_pitch_real_recording);
   RUN_TEST(test_pitch_high_note_with_harmonics);
@@ -1127,9 +1060,7 @@ int main() {
   RUN_TEST(test_strum_tuner_missing_string);
   RUN_TEST(test_strum_tuner_noise_only);
   RUN_TEST(test_strum_tuner_ignores_steady_background_tone);
-  RUN_TEST(test_strum_tuner_real_good_strum);
-  RUN_TEST(test_strum_tuner_calibration_on_tuned_guitar);
-  RUN_TEST(test_strum_tuner_real_weak_strum);
+  RUN_TEST(test_strum_tuner_calibration_on_bass);
   RUN_TEST(test_fft_matches_slow_dft);
   RUN_TEST(test_spectrum_sine_lights_its_band);
   RUN_TEST(test_spectrum_low_and_high_tones);

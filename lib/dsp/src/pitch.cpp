@@ -51,6 +51,15 @@ float YinDetector::detect(const float *x, size_t count) {
   while (tau <= maxLag_ && diff_[tau] >= threshold_) tau++;
   if (tau > maxLag_) return 0;
   while (tau < maxLag_ && diff_[tau + 1] < diff_[tau]) tau++;
+  // Bass: a strong octave can hide a weaker fundamental. Prefer a clearly
+  // better periodic match at twice the lag, never an ambiguous pure octave.
+  if (sampleRate_ / maxLag_ < 40 && 2 * tau + 2 <= maxLag_) {
+    int longer = 2 * tau;
+    for (int k = 2*tau-2; k <= 2*tau+2; ++k)
+      if (diff_[k] < diff_[longer]) longer = k;
+    if (diff_[tau] - diff_[longer] > 0.015f &&
+        diff_[longer] < 0.45f * diff_[tau]) tau = longer;
+  }
   lastAperiodicity_ = diff_[tau];
 
   // 3) refine between two samples: fit a parabola through three points.

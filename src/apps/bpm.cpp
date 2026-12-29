@@ -33,7 +33,7 @@ const float ESTIMATE_EVERY_S = 0.5f;
 // speaker: clear pop/rock 0.35 ... 0.65, a soft ballad or the fading end of a
 // song 0.0 ... 0.26.
 const float MIN_CONFIDENCE = 0.1f;       // below this a reading is ignored
-const float SURE_CONFIDENCE = 0.3f;      // below this the tempo is shown grey, "uncertain"
+const float SURE_CONFIDENCE = 0.3f;      // below this the tempo is shown grey, "incerto"
 const uint32_t FLASH_MS = 100;
 const float SAME_TEMPO = 0.04f;          // readings within 4 % are the same tempo
 const int CONFIRM_NEW = 3;               // readings in a row for a new tempo
@@ -85,7 +85,7 @@ class BpmApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"Listen again", {'r'}},
+        {"Ouvir novamente", {'r'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -93,13 +93,13 @@ class BpmApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {"Enter", "tap the beat (or space);"},
-        {"", "3 s no tap: listen again"},
+        {"Enter", "Marque o tempo (espaco)"},
+        {"", "3 s sem tap: ouvir"},
         {", /", "tempo /2  x2"},
-        {"r", "start again"},
-        {nullptr, "orange tempo: rhythm unclear"},
-        {nullptr, "the dot flashes on the beat"},
-        {nullptr, "claps are heard like drums"},
+        {"r", "Reiniciar"},
+        {nullptr, "Laranja: ritmo incerto"},
+        {nullptr, "Ponto pisca no tempo"},
+        {nullptr, "Palmas marcam o tempo"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -139,13 +139,13 @@ class BpmApp : public App {
       c.setTextSize(1);
       c.setTextColor(ORANGE);
       c.setCursor(130, 68);
-      c.print("uncertain");
+      c.print("incerto");
     }
     if (factor_ != 1) {
       c.setTextSize(1);
       c.setTextColor(ORANGE);
       c.setCursor(4, 68);
-      c.printf("reading %s%g", factor_ > 1 ? "x" : "/", factor_ > 1 ? factor_ : 1 / factor_);
+      c.printf("Lendo %s%g", factor_ > 1 ? "x" : "/", factor_ > 1 ? factor_ : 1 / factor_);
     }
 
     // beat dot
@@ -158,15 +158,15 @@ class BpmApp : public App {
     c.setCursor(4, 84);
     if (tap_) {
       c.setTextColor(YELLOW);
-      if (taps_.taps() < 3) c.printf("keep tapping... (%d)", taps_.taps());
-      else c.printf("%d taps", taps_.taps());
+      if (taps_.taps() < 3) c.printf("Continue... (%d)", taps_.taps());
+      else c.printf("%d toques", taps_.taps());
     } else if (bpm_ == 0) {
       c.setTextColor(WHITE);
-      c.print(tempo_->ready() ? "play music with a clear beat..." : "listening...");
+      c.print(tempo_->ready() ? "Toque musica com pulso claro" : "Ouvindo...");
     } else {
       // how clearly the rhythm repeats
       c.setTextColor(WHITE);
-      c.print("rhythm");
+      c.print("ritmo");
       int w = (int)(150 * std::min(1.0f, confidence_ / 0.6f));
       uint16_t color = confidence_ < MIN_CONFIDENCE ? RED : confidence_ < 0.3f ? YELLOW : GREEN;
       c.fillRect(50, 84, w, 7, color);

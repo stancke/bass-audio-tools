@@ -99,13 +99,13 @@ void drawPowerOffWarning() {
   c.setTextSize(2);
   c.setTextColor(YELLOW);
   char text[24];
-  snprintf(text, sizeof(text), "Power off in %u s", (unsigned)((limit - idle + 999) / 1000));
+  snprintf(text, sizeof(text), "Desligando em %u s", (unsigned)((limit - idle + 999) / 1000));
   c.setCursor((ui::WIDTH - c.textWidth(text)) / 2, 48);
   c.print(text);
   c.setTextSize(1);
   c.setTextColor(WHITE);
-  c.setCursor((ui::WIDTH - c.textWidth("press a button to stay on")) / 2, 72);
-  c.print("press a button to stay on");
+  c.setCursor((ui::WIDTH - c.textWidth("Pressione para manter ligado")) / 2, 72);
+  c.print("Pressione para manter ligado");
 }
 
 void handleInput() {
@@ -150,7 +150,7 @@ void handleInput() {
 void drawHelp() {
   const ui::HelpItem *items = nullptr;
   int count = current ? current->help(items) : launcher::help(items);
-  const char *title = current ? current->name() : "Guitar Audio Tools";
+  const char *title = current ? current->name() : "Bass Audio Tools";
   const ui::HelpItem *controls = nullptr;
   int controlCount = board::controlsHelp(controls);
   if (controlCount == 0) {
@@ -171,7 +171,7 @@ void drawMenu() {
   static const char *labels[16];
   int n = 0;
   for (int i = 0; i < count && n < 15; i++) labels[n++] = actions[i].label;
-  labels[n++] = "Help";
+  labels[n++] = "Ajuda";
   ui::menuPage(current ? current->name() : "", labels, n, menuIndex);
 }
 
@@ -180,7 +180,7 @@ void drawMenu() {
 void setup() {
   board::begin();
   Serial.begin(115200);
-  Serial.println("Guitar Audio Tools " FIRMWARE_VERSION);
+  Serial.println("Bass Audio Tools " FIRMWARE_VERSION);
   es8311::installQuietMicCallback();  // no pop in the speaker when an app closes
   ui::begin();
   settings::begin();

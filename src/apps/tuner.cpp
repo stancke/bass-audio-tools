@@ -2,9 +2,9 @@
 // green centre = within 3 cents).
 //
 // Modes (key m, remembered):
-//  - GUITAR: the nearest string of the standard tuning E2 A2 D3 G3 B3 E4.
+//  - GUITAR: the nearest string of the standard tuning E1 A1 D2 G2.
 //    A string that is far out of tune still shows its own name, e.g. "E -90",
-//    with a "tune up" / "tune down" hint.
+//    with a "Apertar" / "Afrouxar" hint.
 //  - CHROMATIC: the nearest of all 12 notes, for other instruments,
 //    other tunings or singing.
 // Other keys: , / reference pitch A4 -1 / +1 Hz (remembered), ; . mic gain,
@@ -24,7 +24,7 @@
 namespace {
 
 const int RATE = 16000;
-const size_t HOP = 512;                  // a new reading every 32 ms
+const size_t HOP = 1024;                  // a new reading every 32 ms
 const float MIN_LEVEL_DBFS = -70;        // quieter than this: no pitch search
 const float IN_TUNE_CENTS = 3;
 // A plucked string starts sharp and settles (the low E by 20...35 cents in the
@@ -33,7 +33,7 @@ const uint32_t SETTLE_MS = 500;
 // Pitch search range. GUITAR mode only looks where strings can be (E2 - 4
 // semitones ... E4 + 4 semitones), so an octave error at the pluck (e.g. the
 // 2nd harmonic of the high E, 659 Hz) cannot pin the needle to the right.
-const float MIN_HZ = 60, MAX_HZ_GUITAR = 420, MAX_HZ_CHROMATIC = 1100;
+const float MIN_HZ = 30, MAX_HZ_BASS = 125, MAX_HZ_HARMONIC = 250, MAX_HZ_CHROMATIC = 1100;
 
 // needle gauge geometry
 const int PIVOT_X = 120, PIVOT_Y = 122, RADIUS = 100;
@@ -41,19 +41,20 @@ const float DEGREES_PER_CENT = 1.4f;     // +-50 cents = +-70 degrees
 
 class TunerApp : public App {
  public:
-  const char *name() const override { return "Guitar tuner"; }
+  const char *name() const override { return "Afinador"; }
   uint32_t sampleRate() const override { return RATE; }
   int micGain() const override { return settings::getInt("g_tuner", 24); }
 
   void enter() override {
-    chromatic_ = settings::getInt("tun_chrom", 0);
+    mode_ = constrain(settings::getInt("tun_mode", 0), 0, 2);
     makeDetector();
     window_ = yin_->samplesNeeded();
     history_.assign(window_, 0);
     ordered_.assign(window_, 0);
     signal_.assign(window_, 0);
     writePos_ = newSamples_ = 0;
-    smoother_.reset();
+    smoother_ = dsp::PitchSmoother();
+    notesSeen_ = 0;
     a4_ = settings::getFloat("a4", 440.0f);
     hz_ = 0;
     lastPitchMs_ = 0;
@@ -81,9 +82,9 @@ class TunerApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"Guitar / chromatic", {'m'}},
-        {"Mic gain +", {';'}},
-        {"Mic gain -", {'.'}},
+        {"Solta / harm. / crom.", {'m'}},
+        {"Ganho mic +", {';'}},
+        {"Ganho mic -", {'.'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -91,12 +92,12 @@ class TunerApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {"Enter", "guitar / chromatic mode"},
-        {", /", "reference A4 -1 / +1 Hz"},
-        {"; .", "microphone gain + / -"},
-        {nullptr, "green: in tune (within 3 c)"},
-        {nullptr, "guitar: nearest string EADGBE"},
-        {nullptr, "chromatic: nearest of 12 notes"},
+        {"Enter", "Solta / harm. / crom."},
+        {", /", "Referencia A4 -/+ 1 Hz"},
+        {"; .", "Ganho mic + / -"},
+        {nullptr, "Verde: afinado (ate 3 c)"},
+        {nullptr, "Solta: E1 A1 D2 G2"},
+        {nullptr, "Harm.12: toque na 12a casa"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -104,10 +105,14 @@ class TunerApp : public App {
 
   void onKey(const Key &key) override {
     if (key.ch == 'm' || key.enter) {
-      chromatic_ = !chromatic_;
-      settings::putInt("tun_chrom", chromatic_);
+      mode_ = (mode_ + 1) % 3;
+      settings::putInt("tun_mode", mode_);
+      hz_ = lastHz_ = 0; lastPitchMs_ = 0;
+      std::fill(history_.begin(), history_.end(), 0);
+      writePos_ = newSamples_ = 0;
       makeDetector();
-      smoother_.reset();
+      smoother_ = dsp::PitchSmoother();
+    notesSeen_ = 0;
     }
     if (key.ch == ',' || key.ch == '/') {
       a4_ = constrain(a4_ + (key.ch == '/' ? 1 : -1), 430.0f, 450.0f);
@@ -122,8 +127,8 @@ class TunerApp : public App {
 
   void draw(M5Canvas &c) override {
     char right[24];
-    snprintf(right, sizeof(right), "%s  A4=%.0f", chromatic_ ? "CHROMATIC" : "GUITAR", a4_);
-    ui::header("Tuner", right);
+    snprintf(right, sizeof(right), "%s  A4=%.0f", mode_ == 2 ? "CROMATICO" : mode_ == 1 ? "HARM.12" : "SOLTA", a4_);
+    ui::header("Afinador", right);
 
     // what to show: live pitch, or the last one (grey) for 3 s after it ends
     bool live = hz_ > 0;
@@ -132,18 +137,18 @@ class TunerApp : public App {
     char noteName[4] = "";
     int octave = 0, stringNumber = 0;
     if (show) {
-      if (chromatic_) {
+      if (mode_ == 2) {
         dsp::Note n = dsp::noteFromFrequency(lastHz_, a4_);
         cents = n.cents;
         snprintf(noteName, sizeof(noteName), "%s", n.name);
         octave = n.octave;
       } else {
-        dsp::StringMatch m = dsp::nearestGuitarString(lastHz_, a4_);
-        dsp::Note n = dsp::noteFromFrequency(dsp::frequencyOfMidi(m.midi, a4_), a4_);
+        dsp::StringMatch m = dsp::nearestBassString(lastHz_, a4_, mode_ == 1);
+        dsp::Note n = dsp::noteFromFrequency(dsp::frequencyOfMidi(m.midi + (mode_ == 1 ? 12 : 0), a4_), a4_);
         cents = m.cents;
         snprintf(noteName, sizeof(noteName), "%s", n.name);
         octave = n.octave;
-        stringNumber = 6 - m.index;
+        stringNumber = 4 - m.index;
       }
     }
     bool inTune = live && fabsf(cents) <= IN_TUNE_CENTS;
@@ -185,7 +190,7 @@ class TunerApp : public App {
         c.setTextSize(1);
         c.setTextColor(ORANGE);
         c.setCursor(2, 117);
-        c.print(cents < 0 ? "tune up" : "tune down");
+        c.print(cents < 0 ? "Apertar" : "Afrouxar");
       }
       c.setTextSize(1);
       c.setTextColor(WHITE);
@@ -195,14 +200,14 @@ class TunerApp : public App {
       c.print(hzText);
       if (stringNumber) {
         char stringText[12];
-        snprintf(stringText, sizeof(stringText), "string %d", stringNumber);
+        snprintf(stringText, sizeof(stringText), "corda %d", stringNumber);
         c.setCursor(ui::WIDTH - 2 - c.textWidth(stringText), 114);
         c.print(stringText);
       }
     } else {
       c.setTextSize(1);
       c.setTextColor(WHITE);
-      const char *hint = "play a string";
+      const char *hint = "Toque uma corda";
       c.setCursor(PIVOT_X - c.textWidth(hint) / 2, 100);
       c.print(hint);
     }
@@ -214,7 +219,7 @@ class TunerApp : public App {
  private:
   // Both ranges use the same buffer length (it depends on the lowest pitch).
   void makeDetector() {
-    yin_.reset(new dsp::YinDetector(RATE, MIN_HZ, chromatic_ ? MAX_HZ_CHROMATIC : MAX_HZ_GUITAR, 1024));
+    yin_.reset(new dsp::YinDetector(RATE, MIN_HZ, mode_ == 2 ? MAX_HZ_CHROMATIC : mode_ == 1 ? MAX_HZ_HARMONIC : MAX_HZ_BASS, 1536));
   }
 
   static float angleOf(float cents) { return (270 + cents * DEGREES_PER_CENT) * DEG_TO_RAD; }
@@ -277,7 +282,7 @@ class TunerApp : public App {
   std::vector<float> signal_;
   dsp::PitchSmoother smoother_;
 
-  bool chromatic_ = false;
+  int mode_ = 0;
   float a4_ = 440;
   float hz_ = 0, lastHz_ = 0, needleCents_ = 0;
   uint32_t lastPitchMs_ = 0, lastLogMs_ = 0;

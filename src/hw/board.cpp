@@ -85,14 +85,14 @@ void prepareSpeaker(uint32_t sampleRate) {
   cfg.magnification = 16;
   M5.Speaker.config(cfg);
 }
-const char *footerText() { return "2x A: menu   hold A: back"; }
-const char *launcherFooterText() { return "B: next   A: open   2x A: help"; }
+const char *footerText() { return "2x A: menu  seg. A: voltar"; }
+const char *launcherFooterText() { return "B: prox. A: abrir 2x A: ajuda"; }
 
 int controlsHelp(const ui::HelpItem *&items) {
   static const ui::HelpItem HELP[] = {
-      {"A", "main action   2x: menu"},
-      {"B", "next   hold: previous"},
-      {"hold A", "back to the apps"},
+      {"A", "Acao   2x: menu"},
+      {"B", "Prox.   seg.: anterior"},
+      {"seg. A", "Voltar aos apps"},
   };
   items = HELP;
   return sizeof(HELP) / sizeof(HELP[0]);
@@ -153,8 +153,8 @@ bool loudClicks() { return false; }
 uint32_t autoPowerOffMs() { return 0; }
 void powerOff() {}
 bool onExternalPower() { return false; }
-const char *footerText() { return "h: help   Esc: back"; }
-const char *launcherFooterText() { return ", / browse   Enter open   h help"; }
+const char *footerText() { return "h: ajuda  Esc: voltar"; }
+const char *launcherFooterText() { return ", / navegar  Enter abrir h ajuda"; }
 
 int controlsHelp(const ui::HelpItem *&items) {
   items = nullptr;

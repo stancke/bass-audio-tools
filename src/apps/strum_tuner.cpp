@@ -1,4 +1,4 @@
-// Strum tuner: strum all six open strings, see which ones are out of tune.
+// Strum tuner: strum all four open strings, see which ones are out of tune.
 //
 // Flow: wait for a strum (the level jumps by 10 dB or more), skip the first
 // 150 ms (pluck noise), collect 1.024 s of sound, analyse all strings at once
@@ -16,7 +16,7 @@
 // reading of each string becomes its correction (saved; Enter in the
 // calibration screen restores the default).
 //
-// Display: one column per string (E A D G B E). The marker shows the deviation:
+// Display: one column per string (E A D G). The marker shows the deviation:
 // up = sharp (too high), down = flat, green centre = within 3 cents. More than
 // An arrow above the column says which way to tune (up = tighten, down =
 // loosen): yellow for 10...50 cents, red for more than 50 cents (then the
@@ -51,14 +51,14 @@ const bool DUMP_BLOCKS = false;             // development: print analysed block
 const int CAL_STRUMS = 3;                   // strums averaged by a calibration
 
 // column geometry
-const int COLUMN_WIDTH = 40, MID_Y = 60;
+const int COLUMN_WIDTH = 60, MID_Y = 60;
 const float SCALE = 0.72f;                  // pixels per cent: +-50 cents = +-36 px
 
 enum class State { Waiting, Collecting };
 
 class StrumTunerApp : public App {
  public:
-  const char *name() const override { return "Strum tuner"; }
+  const char *name() const override { return "Afinador 4 cordas"; }
   uint32_t sampleRate() const override { return RATE; }
   int micGain() const override { return settings::getInt("g_poly", 24); }
 
@@ -111,9 +111,9 @@ class StrumTunerApp : public App {
   // the M5StickS3 action menu (double click on A)
   int actions(const Action *&items) const override {
     static const Action ACTIONS[] = {
-        {"Calibrate / cancel", {'c'}},
-        {"Mic gain +", {';'}},
-        {"Mic gain -", {'.'}},
+        {"Calibrar / cancelar", {'c'}},
+        {"Ganho mic +", {';'}},
+        {"Ganho mic -", {'.'}},
     };
     items = ACTIONS;
     return sizeof(ACTIONS) / sizeof(ACTIONS[0]);
@@ -121,13 +121,13 @@ class StrumTunerApp : public App {
 
   int help(const ui::HelpItem *&items) const override {
     static const ui::HelpItem HELP[] = {
-        {nullptr, "strum all 6 open strings"},
-        {nullptr, "marker up: sharp, down: flat"},
-        {nullptr, "arrow: yellow 10-50 c, red >50"},
-        {nullptr, "?: string not heard"},
-        {"; .", "microphone gain + / -"},
-        {"Enter", "clear the result"},
-        {"c", "calibrate to your guitar"},
+        {nullptr, "Toque as 4 cordas soltas"},
+        {nullptr, "Acima: agudo; abaixo: grave"},
+        {nullptr, "Seta amarela 10-50 c, verm. >50"},
+        {nullptr, "?: corda nao detectada"},
+        {"; .", "Ganho mic + / -"},
+        {"Enter", "Limpar resultado"},
+        {"c", "Calibrar para seu baixo"},
     };
     items = HELP;
     return sizeof(HELP) / sizeof(HELP[0]);
@@ -157,12 +157,12 @@ class StrumTunerApp : public App {
       return;
     }
     char right[32];
-    snprintf(right, sizeof(right), "%s%s  A4=%.0f", state_ == State::Collecting ? "listening " : "",
+    snprintf(right, sizeof(right), "%s%s  A4=%.0f", state_ == State::Collecting ? "ouvindo " : "",
              custom_ ? "CAL" : "", a4_);
-    ui::header("Strum tuner", right);
+    ui::header("Afinador 4 cordas", right);
 
-    static const char *NAMES[] = {"E", "A", "D", "G", "B", "e"};
-    for (int s = 0; s < dsp::GUITAR_STRINGS; s++) {
+    static const char *NAMES[] = {"E", "A", "D", "G"};
+    for (int s = 0; s < dsp::BASS_STRINGS; s++) {
       int x = s * COLUMN_WIDTH + COLUMN_WIDTH / 2;
       // scale: green centre zone, ticks every 10 cents
       c.fillRect(x - 14, MID_Y - (int)(IN_TUNE_CENTS * SCALE), 29, (int)(2 * IN_TUNE_CENTS * SCALE) + 1,
@@ -213,7 +213,7 @@ class StrumTunerApp : public App {
     if (!haveResult_) {
       c.setTextSize(1);
       c.setTextColor(WHITE);
-      const char *hint = state_ == State::Collecting ? "listening..." : "strum all 6 open strings";
+      const char *hint = state_ == State::Collecting ? "Ouvindo..." : "Toque as 4 cordas soltas";
       c.setCursor((ui::WIDTH - c.textWidth(hint)) / 2, 118);
       c.print(hint);
     }
@@ -222,7 +222,7 @@ class StrumTunerApp : public App {
       c.setTextSize(1);
       c.setTextColor(ORANGE);
       c.setCursor(3, ui::FOOTER_Y);
-      c.print("too quiet: strum louder / closer");
+      c.print("Som baixo: aproxime do amp");
       return;
     }
     ui::footerHelp();
@@ -267,7 +267,7 @@ class StrumTunerApp : public App {
     if (collected_ < buffer_.size()) return;
     state_ = State::Waiting;
     uint32_t start = millis();
-    dsp::StringReading r[dsp::GUITAR_STRINGS];
+    dsp::StringReading r[dsp::BASS_STRINGS];
     tuner_->analyse(buffer_.data() + SKIP, a4_, r);
     float strongest = 0;
     for (auto &x : r) strongest = std::max(strongest, x.amplitude);
@@ -278,13 +278,13 @@ class StrumTunerApp : public App {
         calibrate(r);
       } else {
         dsp::applyCalibration(r, offsets_);
-        std::copy(r, r + dsp::GUITAR_STRINGS, result_);
+        std::copy(r, r + dsp::BASS_STRINGS, result_);
         haveResult_ = true;
       }
     }
     Serial.printf("analysis %lu ms:", (unsigned long)(millis() - start));
-    for (int s = 0; s < dsp::GUITAR_STRINGS; s++)
-      Serial.printf("  %d:%s%+.1fc a=%.0f", 6 - s, r[s].found ? "" : "?", r[s].cents, r[s].amplitude);
+    for (int s = 0; s < dsp::BASS_STRINGS; s++)
+      Serial.printf("  %d:%s%+.1fc a=%.0f", 4 - s, r[s].found ? "" : "?", r[s].cents, r[s].amplitude);
     if (weak_) Serial.print("  (too weak)");
     Serial.println();
     if (DUMP_BLOCKS) dumpBlock();
@@ -294,7 +294,7 @@ class StrumTunerApp : public App {
 
   void loadCalibration() {
     custom_ = settings::getInt("pt_cal", 0);
-    for (int s = 0; s < dsp::GUITAR_STRINGS; s++) {
+    for (int s = 0; s < dsp::BASS_STRINGS; s++) {
       char key[12];
       snprintf(key, sizeof(key), "pt_cal%d", s);
       offsets_[s] = custom_ ? settings::getFloat(key, dsp::DEFAULT_CALIBRATION[s]) : dsp::DEFAULT_CALIBRATION[s];
@@ -308,18 +308,18 @@ class StrumTunerApp : public App {
     for (float &v : calSum_) v = 0;
   }
 
-  // one strum of the tuned guitar: all six strings must be heard
-  void calibrate(const dsp::StringReading r[dsp::GUITAR_STRINGS]) {
-    for (int s = 0; s < dsp::GUITAR_STRINGS; s++) {
+  // one strum of the tuned guitar: all four strings must be heard
+  void calibrate(const dsp::StringReading r[dsp::BASS_STRINGS]) {
+    for (int s = 0; s < dsp::BASS_STRINGS; s++) {
       if (!r[s].found || fabsf(r[s].cents) > 50) {
-        calMessage_ = "not all strings heard - again";
+        calMessage_ = "Nem todas as cordas; repita";
         return;
       }
     }
-    for (int s = 0; s < dsp::GUITAR_STRINGS; s++) calSum_[s] += r[s].cents;
+    for (int s = 0; s < dsp::BASS_STRINGS; s++) calSum_[s] += r[s].cents;
     calMessage_ = "";
     if (++calCount_ < CAL_STRUMS) return;
-    for (int s = 0; s < dsp::GUITAR_STRINGS; s++) {
+    for (int s = 0; s < dsp::BASS_STRINGS; s++) {
       offsets_[s] = calSum_[s] / CAL_STRUMS;
       char key[12];
       snprintf(key, sizeof(key), "pt_cal%d", s);
@@ -329,8 +329,8 @@ class StrumTunerApp : public App {
     custom_ = true;
     calibrating_ = false;
     haveResult_ = false;
-    Serial.printf("calibration saved: %.1f %.1f %.1f %.1f %.1f %.1f\n", offsets_[0], offsets_[1],
-                  offsets_[2], offsets_[3], offsets_[4], offsets_[5]);
+    Serial.printf("calibration saved: %.1f %.1f %.1f %.1f\n", offsets_[0], offsets_[1],
+                  offsets_[2], offsets_[3]);
   }
 
   void restoreDefaultCalibration() {
@@ -341,11 +341,11 @@ class StrumTunerApp : public App {
   }
 
   void drawCalibration(M5Canvas &c) {
-    ui::header("Strum tuner", "CALIBRATION");
+    ui::header("Afinador 4 cordas", "CALIBRACAO");
     c.setTextSize(1);
     c.setTextColor(WHITE);
-    const char *lines[] = {"1. tune every string with the", "   Guitar tuner", "2. strum all 6 open strings,",
-                           "   3 times, let them ring"};
+    const char *lines[] = {"1. Afine todas as cordas", "   no afinador", "2. Toque as 4 cordas soltas",
+                           "   3 vezes; deixe soar"};
     for (int i = 0; i < 4; i++) {
       c.setCursor(6, 20 + i * 11);
       c.print(lines[i]);
@@ -353,15 +353,15 @@ class StrumTunerApp : public App {
     c.setTextSize(2);
     c.setTextColor(YELLOW);
     c.setCursor(6, 70);
-    c.printf("strum %d / %d", std::min(calCount_ + 1, CAL_STRUMS), CAL_STRUMS);
+    c.printf("Toque %d / %d", std::min(calCount_ + 1, CAL_STRUMS), CAL_STRUMS);
     c.setTextSize(1);
     c.setTextColor(ORANGE);
     c.setCursor(6, 94);
-    c.print(state_ == State::Collecting ? "listening..." : calMessage_);
+    c.print(state_ == State::Collecting ? "Ouvindo..." : calMessage_);
     c.setTextColor(WHITE);
     c.setCursor(6, 108);
-    c.print(custom_ ? "now: your calibration" : "now: default calibration");
-    ui::footer("c: cancel   Enter: default values");
+    c.print(custom_ ? "Calibracao personalizada" : "Calibracao padrao (zero)");
+    ui::footer("c: cancelar  Enter: padrao");
   }
 
   // Development aid: prints the analysed block (4 kHz) so it can be replayed
@@ -385,14 +385,14 @@ class StrumTunerApp : public App {
   bool ringFull_ = false;
   size_t collected_ = 0;
   State state_ = State::Waiting;
-  dsp::StringReading result_[dsp::GUITAR_STRINGS];
+  dsp::StringReading result_[dsp::BASS_STRINGS];
   bool haveResult_ = false;
   bool weak_ = false;                 // the last strum was too quiet
-  float offsets_[dsp::GUITAR_STRINGS];  // calibration, subtracted from readings
+  float offsets_[dsp::BASS_STRINGS];  // calibration, subtracted from readings
   bool custom_ = false;               // the user's calibration (not the default)
   bool calibrating_ = false;
   int calCount_ = 0;
-  float calSum_[dsp::GUITAR_STRINGS];
+  float calSum_[dsp::BASS_STRINGS];
   const char *calMessage_ = "";
   float a4_ = 440;
 

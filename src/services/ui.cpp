@@ -109,16 +109,16 @@ void menuPage(const char *title, const char *const *labels, int count, int selec
   }
   canvas.setTextColor(YELLOW);
   canvas.setCursor(4, HEIGHT - 13);
-  canvas.print("B: next   A: choose   hold A: close");
+  canvas.print("B: prox. A: escolher seg. A: sair");
   canvas.setFont(&fonts::Font0);
 }
 
 void helpPage(const char *title, const HelpItem *items, int count) {
   canvas.fillSprite(BLACK);
-  header(title, "HELP");
-  canvas.setFont(&fonts::DejaVu12);
+  header(title, "AJUDA");
+  canvas.setFont(&fonts::Font0);
   canvas.setTextSize(1);
-  const int lineHeight = 15, keyWidth = 58;
+  const int lineHeight = 14, keyWidth = 46;
   for (int i = 0; i < count; i++) {
     int y = HEADER_HEIGHT + 3 + i * lineHeight;
     if (!items[i].keys) {                     // explanation, not a key
@@ -136,12 +136,12 @@ void helpPage(const char *title, const HelpItem *items, int count) {
   }
   canvas.setTextColor(WHITE);
   canvas.setCursor(4, HEIGHT - 13);
-  canvas.print(board::hasKeyboard() ? "any key: close help" : "any button: close help");
+  canvas.print(board::hasKeyboard() ? "Qualquer tecla: fechar ajuda" : "Qualquer botao: fechar ajuda");
   canvas.setFont(&fonts::Font0);             // back to the default font
 }
 
 static int flashValue = 0, flashMax = 30;
-static const char *flashLabel = "MIC GAIN";
+static const char *flashLabel = "GANHO MIC";
 static const char *flashUnit = "dB";
 static uint32_t flashUntil = 0;
 
@@ -153,7 +153,7 @@ void flashLevel(const char *label, int value, int max, const char *unit) {
   flashUntil = millis() + 1500;
 }
 
-void flashGain(int db) { flashLevel("MIC GAIN", db, 30, "dB"); }
+void flashGain(int db) { flashLevel("GANHO MIC", db, 30, "dB"); }
 
 void drawFlash() {
   if ((int32_t)(flashUntil - millis()) <= 0) return;

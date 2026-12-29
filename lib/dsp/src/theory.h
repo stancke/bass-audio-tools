@@ -69,17 +69,7 @@ extern const int SCALE_TYPE_COUNT;
 // their degrees; returns their number (at most 7). Uses ChordTone for both.
 int scaleNotes(SpelledNote root, int type, ChordTone *out, int max);
 
-// A chord shape: for each string (0 = low E ... 5 = high E) the fret
-// (0 = open, MUTED = not played) and the finger (1 index ... 4 little, 0 none).
-// The same finger on several strings at one fret is a barre.
-const int MUTED = -1;
-struct Voicing {
-  int8_t fret[6];
-  int8_t finger[6];
-};
-
-// Shapes of a chord: first the open-string shapes (if the chord has one),
-// then movable barre shapes by their position on the neck.
-int chordVoicings(const Chord &chord, Voicing *out, int max);
+// Indice da nota do acorde na corda/casa; -1 se nao pertence ao acorde.
+int bassChordTone(const Chord &chord, int string, int fret);
 
 }  // namespace dsp

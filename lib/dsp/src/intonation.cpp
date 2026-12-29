@@ -49,8 +49,8 @@ float NoteMeter::progress(float timeS) const {
 
 IntonationReference classifyReference(float hz, float a4) {
   IntonationReference r;
-  for (int s = 0; s < GUITAR_STRINGS; s++) {
-    float open = frequencyOfMidi(GUITAR_MIDI[s], a4);
+  for (int s = 0; s < BASS_STRINGS; s++) {
+    float open = frequencyOfMidi(BASS_MIDI[s], a4);
     if (std::fabs(1200 * std::log2(hz / open)) < 50) {
       r.string = s;
       r.harmonic = false;
